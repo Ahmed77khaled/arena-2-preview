@@ -34,4 +34,4 @@ To refresh the preview after a change to the review branch:
 
 ### Latest requested preview build
 
-Source branch commit: [`f1f39b6`](https://github.com/Ahmed77khaled/arena-2/commit/f1f39b6d1e2c91b7469dcc6d209a0e4b7573c746) — Phase 09 / Slide 13 Random Forest: five animated trees, illustrative majority voting and the XGBoost transition question. Review-branch only; approved main unchanged.
+Source branch commit: [`97dde9a`](https://github.com/Ahmed77khaled/arena-2/commit/97dde9af9468aea7441dabeeb04d7576b35a327a) — Phase 09 / Random Forest Slide 13 and SVG gradient-bus cross-browser fix. The main X-IDS site remains unchanged.
