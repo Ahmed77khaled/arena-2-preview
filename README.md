@@ -34,4 +34,4 @@ To refresh the preview after a change to the review branch:
 
 ### Latest requested preview build
 
-Source branch commit: [`97dde9a`](https://github.com/Ahmed77khaled/arena-2/commit/97dde9af9468aea7441dabeeb04d7576b35a327a) — Phase 09 / Random Forest Slide 13 and SVG gradient-bus cross-browser fix. The main X-IDS site remains unchanged.
+Source branch commit: [`b9599cd`](https://github.com/Ahmed77khaled/arena-2/commit/b9599cd6241b61f0627ad9ca2074abb5fde77267) — Slide-folder organization (Slides 01–13), same visual output and animations. The main X-IDS site remains unchanged.
