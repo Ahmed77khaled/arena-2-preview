@@ -31,3 +31,7 @@ To refresh the preview after a change to the review branch:
 - **الموقع الأساسي**: النسخة المعتمدة للبرزنتيشن.
 - **المعاينة**: لتجربة تغييرات ChatGPT قبل عمل Merge.
 - بعد كل تعديل على برانش المراجعة، شغّل **Deploy X-IDS Preview** من تبويب Actions لتحديث رابط المعاينة.
+
+### Latest requested preview build
+
+Source branch commit: [`76d327b`](https://github.com/Ahmed77khaled/arena-2/commit/76d327b85eb9f9b4209c4d290168b610b429f42f) — Slide 12 panel typography and footer spacing refinement.
