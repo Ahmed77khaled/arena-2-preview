@@ -34,4 +34,4 @@ To refresh the preview after a change to the review branch:
 
 ### Latest requested preview build
 
-Source branch commit: [`e9551cf`](https://github.com/Ahmed77khaled/arena-2/commit/e9551cff81ed4ae432ed324a05f2025433a15ae4) — Mobile swipe navigation, larger touch controls, and README instructions. Rotate phones to landscape for the 16:9 presentation.
+Source branch commit: [`f1f39b6`](https://github.com/Ahmed77khaled/arena-2/commit/f1f39b6d1e2c91b7469dcc6d209a0e4b7573c746) — Phase 09 / Slide 13 Random Forest: five animated trees, illustrative majority voting and the XGBoost transition question. Review-branch only; approved main unchanged.
