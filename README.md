@@ -1,37 +1,18 @@
-# X-IDS — Preview Deployment
+# X-IDS — Independent comparison previews
 
-This repository hosts the **separate live preview** of the X-IDS animated cybersecurity presentation. It is intentionally independent of the approved production site.
+The approved presentation remains in the original repository on `main`. This separate Pages repository builds the three review branches without merging or changing their source.
 
-## Open the presentation
-
-| Version | Live link | Source |
+| Version | Live URL | Source branch |
 | --- | --- | --- |
-| **Main / approved** | [Open X-IDS](https://ahmed77khaled.github.io/arena-2/) | [`arena-2` · `main`](https://github.com/Ahmed77khaled/arena-2/tree/main) |
-| **Preview / experimental** | [Open X-IDS Preview](https://ahmed77khaled.github.io/arena-2-preview/) | [`arena-2` · `chatgpt/phase-08-decision-tree-polish`](https://github.com/Ahmed77khaled/arena-2/tree/chatgpt/phase-08-decision-tree-polish) |
+| Main / approved | [Main](https://ahmed77khaled.github.io/arena-2/) | [main](https://github.com/Ahmed77khaled/arena-2/tree/main) |
+| ChatGPT | [ChatGPT](https://ahmed77khaled.github.io/arena-2-preview/) | [chatgpt/phase-08-decision-tree-polish](https://github.com/Ahmed77khaled/arena-2/tree/chatgpt/phase-08-decision-tree-polish) |
+| Arena | [Arena](https://ahmed77khaled.github.io/arena-2-preview/arena/) | [arena/slide13-review](https://github.com/Ahmed77khaled/arena-2/tree/arena/slide13-review) |
+| Instinct | [Instinct](https://ahmed77khaled.github.io/arena-2-preview/instinct/) | [instinct](https://github.com/Ahmed77khaled/arena-2/tree/instinct) |
 
-## How it works
+Each build is isolated; the existing ChatGPT URL is retained. Vite uses relative asset paths. The deployment assembles the builds at the root, `/arena/`, and `/instinct/`. Each path includes a `source-commit.txt` recording its built commit.
 
-The [Deploy X-IDS Preview](https://github.com/Ahmed77khaled/arena-2-preview/actions) GitHub Actions workflow checks out the **review branch from the original repository**, runs `npm ci` and `npm run build`, and publishes the build **only to this repository's GitHub Pages**.
+Use End on desktop to reach the last implemented slide (13), or swipe in landscape on mobile.
 
-To refresh the preview after a change to the review branch:
+To refresh all three previews after source changes, run **Deploy X-IDS Preview** from [Actions](https://github.com/Ahmed77khaled/arena-2-preview/actions). The workflow installs dependencies, runs each production build, runs direct tests for the Arena and Instinct alternatives, and publishes the combined Pages artifact. A failed build/test prevents publishing.
 
-1. Open [Actions](https://github.com/Ahmed77khaled/arena-2-preview/actions).
-2. Select **Deploy X-IDS Preview**.
-3. Choose **Run workflow**, then wait until the deployment succeeds.
-4. Refresh the [preview website](https://ahmed77khaled.github.io/arena-2-preview/).
-
-**No merge into `main` is needed.** This repository does not change the main presentation or its deployment.
-
-## Code review
-
-[Compare the review branch against `main`](https://github.com/Ahmed77khaled/arena-2/compare/main...chatgpt/phase-08-decision-tree-polish).
-
-### تذكير سريع
-
-- **الموقع الأساسي**: النسخة المعتمدة للبرزنتيشن.
-- **المعاينة**: لتجربة تغييرات ChatGPT قبل عمل Merge.
-- بعد كل تعديل على برانش المراجعة، شغّل **Deploy X-IDS Preview** من تبويب Actions لتحديث رابط المعاينة.
-
-### Latest requested preview build
-
-Source branch commit: [`b9599cd`](https://github.com/Ahmed77khaled/arena-2/commit/b9599cd6241b61f0627ad9ca2074abb5fde77267) — Slide-folder organization (Slides 01–13), same visual output and animations. The main X-IDS site remains unchanged.
+No merge into the original repository's `main` is needed.
