@@ -29,3 +29,5 @@ Latest ChatGPT preview: `8ba2ffb` — approved plain-language System Architectur
 Latest ChatGPT preview: `d801bb9` — Slide 11 concluding text organized below the diagram.
 
 Latest ChatGPT preview: `c6a03a8` — Slide 12 illustrative result shifted up/right, question position unchanged.
+
+Latest ChatGPT preview: `0cee637` — align branches callout and size the second condition to its content.
