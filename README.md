@@ -17,3 +17,5 @@ Use End on desktop to reach the last implemented slide (13), or swipe in landsca
 To refresh all previews after source changes, run **Deploy X-IDS Preview** from [Actions](https://github.com/Ahmed77khaled/arena-2-preview/actions). The workflow installs dependencies, runs each production build, runs direct tests for the Arena and Instinct alternatives, and publishes the combined Pages artifact. A failed build/test prevents publishing.
 
 No merge into the original repository's `main` is needed.
+
+Approved: Slides 03 and 05 readability pilot is now included in the ChatGPT review branch (`c42afa8`). Other slide designs and competition branches remain unchanged.
