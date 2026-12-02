@@ -23,3 +23,5 @@ Approved: Slides 03 and 05 readability pilot is now included in the ChatGPT revi
 Full checkpoint: ChatGPT branch now includes the complete slide 01–13 readability pass (`169b473`). The `/readability/` path retains the approved 03/05 pilot for comparison. No Slide 14 or change to Arena/Instinct/main.
 
 Latest ChatGPT preview: `8a77ffe` — removed only the two requested captions on slides 05 and 06.
+
+Latest ChatGPT preview: `8ba2ffb` — approved plain-language System Architecture subtitle.
