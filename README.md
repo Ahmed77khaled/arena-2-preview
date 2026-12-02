@@ -9,8 +9,9 @@ The approved presentation remains in the original repository on `main`. This sep
 | Arena | [Arena](https://ahmed77khaled.github.io/arena-2-preview/arena/) | [arena/slide13-review](https://github.com/Ahmed77khaled/arena-2/tree/arena/slide13-review) |
 | Instinct | [Instinct](https://ahmed77khaled.github.io/arena-2-preview/instinct/) | [instinct](https://github.com/Ahmed77khaled/arena-2/tree/instinct) | 
 | Readability pilot (03 and 05) | [Readability](https://ahmed77khaled.github.io/arena-2-preview/readability/) | [chatgpt/readability-review](https://github.com/Ahmed77khaled/arena-2/tree/chatgpt/readability-review) |
+| Arena Refined (01–13) | [Arena Refined](https://ahmed77khaled.github.io/arena-2-preview/arena-refined/) | [arena/readability-review](https://github.com/Ahmed77khaled/arena-2/tree/arena/readability-review) |
 
-Each build is isolated; the existing ChatGPT URL is retained. Vite uses relative asset paths. The deployment assembles the builds at the root, `/arena/`, `/instinct/`, and `/readability/`. Each path includes a `source-commit.txt` recording its built commit.
+Each build is isolated; the existing ChatGPT URL is retained. Vite uses relative asset paths. The deployment assembles the builds at the root, `/arena/`, `/instinct/`, `/readability/`, and `/arena-refined/`. Each path includes a `source-commit.txt` recording its built commit.
 
 Use End on desktop to reach the last implemented slide (13), or swipe in landscape on mobile.
 
@@ -31,3 +32,5 @@ Latest ChatGPT preview: `d801bb9` — Slide 11 concluding text organized below t
 Latest ChatGPT preview: `c6a03a8` — Slide 12 illustrative result shifted up/right, question position unchanged.
 
 Latest ChatGPT preview: `0cee637` — align branches callout and size the second condition to its content.
+
+Arena Refined added at `46550f0`; separate build and URL, no changes to the presentation source branches.

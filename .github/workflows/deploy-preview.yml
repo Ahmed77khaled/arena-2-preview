@@ -46,6 +46,13 @@ jobs:
           ref: chatgpt/readability-review
           path: readability-source
           persist-credentials: false
+      - name: Checkout Arena refined version
+        uses: actions/checkout@v4
+        with:
+          repository: Ahmed77khaled/arena-2
+          ref: arena/readability-review
+          path: arena-refined-source
+          persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -56,6 +63,7 @@ jobs:
             arena-source/package-lock.json
             instinct-source/package-lock.json
             readability-source/package-lock.json
+            arena-refined-source/package-lock.json
       - name: Build ChatGPT
         working-directory: chatgpt-source
         run: |
@@ -80,23 +88,32 @@ jobs:
           npm ci
           npm run build
           node --test qa/test08.cjs qa/test09.cjs qa/testTouch.cjs qa/testStructure.cjs
+      - name: Build Arena refined
+        working-directory: arena-refined-source
+        run: |
+          npm ci
+          npm run build
+          node --test qa/test08.cjs qa/test09.cjs qa/testTouch.cjs
       - name: Assemble independent preview paths
         run: |
           mkdir -p site
           cp -a chatgpt-source/dist/. site/
-          mkdir -p site/arena site/instinct site/readability
+          mkdir -p site/arena site/instinct site/readability site/arena-refined
           cp -a arena-source/dist/. site/arena/
           cp -a instinct-source/dist/. site/instinct/
           cp -a readability-source/dist/. site/readability/
+          cp -a arena-refined-source/dist/. site/arena-refined/
           git -C chatgpt-source rev-parse HEAD > site/source-commit.txt
           git -C arena-source rev-parse HEAD > site/arena/source-commit.txt
           git -C instinct-source rev-parse HEAD > site/instinct/source-commit.txt
           git -C readability-source rev-parse HEAD > site/readability/source-commit.txt
+          git -C arena-refined-source rev-parse HEAD > site/arena-refined/source-commit.txt
           touch site/.nojekyll
           test -f site/index.html
           test -f site/arena/index.html
           test -f site/instinct/index.html
           test -f site/readability/index.html
+          test -f site/arena-refined/index.html
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload all preview builds
