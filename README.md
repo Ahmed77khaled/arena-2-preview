@@ -25,3 +25,5 @@ Full checkpoint: ChatGPT branch now includes the complete slide 01–13 readabil
 Latest ChatGPT preview: `8a77ffe` — removed only the two requested captions on slides 05 and 06.
 
 Latest ChatGPT preview: `8ba2ffb` — approved plain-language System Architecture subtitle.
+
+Latest ChatGPT preview: `d801bb9` — Slide 11 concluding text organized below the diagram.
