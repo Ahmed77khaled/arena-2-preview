@@ -19,3 +19,5 @@ To refresh all previews after source changes, run **Deploy X-IDS Preview** from 
 No merge into the original repository's `main` is needed.
 
 Approved: Slides 03 and 05 readability pilot is now included in the ChatGPT review branch (`c42afa8`). Other slide designs and competition branches remain unchanged.
+
+Full checkpoint: ChatGPT branch now includes the complete slide 01–13 readability pass (`169b473`). The `/readability/` path retains the approved 03/05 pilot for comparison. No Slide 14 or change to Arena/Instinct/main.

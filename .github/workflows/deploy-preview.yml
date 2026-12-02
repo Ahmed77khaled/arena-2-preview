@@ -61,6 +61,7 @@ jobs:
         run: |
           npm ci
           npm run build
+          node --test qa/test08.cjs qa/test09.cjs qa/testTouch.cjs qa/testStructure.cjs
       - name: Build Arena
         working-directory: arena-source
         run: |
