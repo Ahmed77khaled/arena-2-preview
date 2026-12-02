@@ -27,3 +27,5 @@ Latest ChatGPT preview: `8a77ffe` — removed only the two requested captions on
 Latest ChatGPT preview: `8ba2ffb` — approved plain-language System Architecture subtitle.
 
 Latest ChatGPT preview: `d801bb9` — Slide 11 concluding text organized below the diagram.
+
+Latest ChatGPT preview: `c6a03a8` — Slide 12 illustrative result shifted up/right, question position unchanged.
