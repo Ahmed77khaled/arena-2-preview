@@ -39,6 +39,13 @@ jobs:
           ref: instinct
           path: instinct-source
           persist-credentials: false
+      - name: Checkout readability pilot
+        uses: actions/checkout@v4
+        with:
+          repository: Ahmed77khaled/arena-2
+          ref: chatgpt/readability-review
+          path: readability-source
+          persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -48,6 +55,7 @@ jobs:
             chatgpt-source/package-lock.json
             arena-source/package-lock.json
             instinct-source/package-lock.json
+            readability-source/package-lock.json
       - name: Build ChatGPT
         working-directory: chatgpt-source
         run: |
@@ -65,20 +73,29 @@ jobs:
           npm ci
           npm run build
           node --test qa/test08.cjs qa/test09.cjs qa/testTouch.cjs
+      - name: Build readability pilot
+        working-directory: readability-source
+        run: |
+          npm ci
+          npm run build
+          node --test qa/test08.cjs qa/test09.cjs qa/testTouch.cjs qa/testStructure.cjs
       - name: Assemble independent preview paths
         run: |
           mkdir -p site
           cp -a chatgpt-source/dist/. site/
-          mkdir -p site/arena site/instinct
+          mkdir -p site/arena site/instinct site/readability
           cp -a arena-source/dist/. site/arena/
           cp -a instinct-source/dist/. site/instinct/
+          cp -a readability-source/dist/. site/readability/
           git -C chatgpt-source rev-parse HEAD > site/source-commit.txt
           git -C arena-source rev-parse HEAD > site/arena/source-commit.txt
           git -C instinct-source rev-parse HEAD > site/instinct/source-commit.txt
+          git -C readability-source rev-parse HEAD > site/readability/source-commit.txt
           touch site/.nojekyll
           test -f site/index.html
           test -f site/arena/index.html
           test -f site/instinct/index.html
+          test -f site/readability/index.html
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload all preview builds

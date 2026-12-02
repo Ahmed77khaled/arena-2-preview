@@ -1,18 +1,19 @@
 # X-IDS — Independent comparison previews
 
-The approved presentation remains in the original repository on `main`. This separate Pages repository builds the three review branches without merging or changing their source.
+The approved presentation remains in the original repository on `main`. This separate Pages repository builds the review branches without merging or changing their source.
 
 | Version | Live URL | Source branch |
 | --- | --- | --- |
 | Main / approved | [Main](https://ahmed77khaled.github.io/arena-2/) | [main](https://github.com/Ahmed77khaled/arena-2/tree/main) |
 | ChatGPT | [ChatGPT](https://ahmed77khaled.github.io/arena-2-preview/) | [chatgpt/phase-08-decision-tree-polish](https://github.com/Ahmed77khaled/arena-2/tree/chatgpt/phase-08-decision-tree-polish) |
 | Arena | [Arena](https://ahmed77khaled.github.io/arena-2-preview/arena/) | [arena/slide13-review](https://github.com/Ahmed77khaled/arena-2/tree/arena/slide13-review) |
-| Instinct | [Instinct](https://ahmed77khaled.github.io/arena-2-preview/instinct/) | [instinct](https://github.com/Ahmed77khaled/arena-2/tree/instinct) |
+| Instinct | [Instinct](https://ahmed77khaled.github.io/arena-2-preview/instinct/) | [instinct](https://github.com/Ahmed77khaled/arena-2/tree/instinct) | 
+| Readability pilot (03 and 05) | [Readability](https://ahmed77khaled.github.io/arena-2-preview/readability/) | [chatgpt/readability-review](https://github.com/Ahmed77khaled/arena-2/tree/chatgpt/readability-review) |
 
-Each build is isolated; the existing ChatGPT URL is retained. Vite uses relative asset paths. The deployment assembles the builds at the root, `/arena/`, and `/instinct/`. Each path includes a `source-commit.txt` recording its built commit.
+Each build is isolated; the existing ChatGPT URL is retained. Vite uses relative asset paths. The deployment assembles the builds at the root, `/arena/`, `/instinct/`, and `/readability/`. Each path includes a `source-commit.txt` recording its built commit.
 
 Use End on desktop to reach the last implemented slide (13), or swipe in landscape on mobile.
 
-To refresh all three previews after source changes, run **Deploy X-IDS Preview** from [Actions](https://github.com/Ahmed77khaled/arena-2-preview/actions). The workflow installs dependencies, runs each production build, runs direct tests for the Arena and Instinct alternatives, and publishes the combined Pages artifact. A failed build/test prevents publishing.
+To refresh all previews after source changes, run **Deploy X-IDS Preview** from [Actions](https://github.com/Ahmed77khaled/arena-2-preview/actions). The workflow installs dependencies, runs each production build, runs direct tests for the Arena and Instinct alternatives, and publishes the combined Pages artifact. A failed build/test prevents publishing.
 
 No merge into the original repository's `main` is needed.
