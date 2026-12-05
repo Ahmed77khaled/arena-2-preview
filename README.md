@@ -36,3 +36,5 @@ Latest ChatGPT preview: `0cee637` — align branches callout and size the second
 Arena Refined added at `46550f0`; separate build and URL, no changes to the presentation source branches.
 
 Opening checkpoint S01-05–08: ChatGPT `be60476`, Arena Refined `5370dd5`. Removed Slide 01 playback controls, counter and replay; retained keyboard fullscreen and touch navigation. Opening gate regression tests run in both builds.
+
+Opening checkpoint S01-09–11: ChatGPT `f4ddbbf`, Arena Refined `702f934`. Adjusted only the title gap after the hyphen, removed the duplicate upper brand on Slide 01, and retained the original shield and animation.
