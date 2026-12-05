@@ -34,3 +34,5 @@ Latest ChatGPT preview: `c6a03a8` — Slide 12 illustrative result shifted up/ri
 Latest ChatGPT preview: `0cee637` — align branches callout and size the second condition to its content.
 
 Arena Refined added at `46550f0`; separate build and URL, no changes to the presentation source branches.
+
+Opening checkpoint S01-05–08: ChatGPT `be60476`, Arena Refined `5370dd5`. Removed Slide 01 playback controls, counter and replay; retained keyboard fullscreen and touch navigation. Opening gate regression tests run in both builds.
