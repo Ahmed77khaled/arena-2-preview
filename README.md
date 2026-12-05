@@ -40,3 +40,5 @@ Opening checkpoint S01-05–08: ChatGPT `be60476`, Arena Refined `5370dd5`. Remo
 Opening checkpoint S01-09–11: ChatGPT `f4ddbbf`, Arena Refined `702f934`. Adjusted only the title gap after the hyphen, removed the duplicate upper brand on Slide 01, and retained the original shield and animation.
 
 Opening checkpoint S01-12–14: ChatGPT `f3e47cd`, Arena Refined `0d8db94`. Larger supervisor name, improved academic-credit font and higher-contrast opening typography; all other slides and shield unchanged.
+
+Opening checkpoint S01-15–17: ChatGPT `9cb388e`, Arena Refined `2349f89`. Removed figure caption, kept waiting corner labels hidden, and made original timed phase labels visible on landscape phones. Final corner labels remain unchanged pending approval.
