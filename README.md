@@ -42,3 +42,5 @@ Opening checkpoint S01-09–11: ChatGPT `f4ddbbf`, Arena Refined `702f934`. Adju
 Opening checkpoint S01-12–14: ChatGPT `f3e47cd`, Arena Refined `0d8db94`. Larger supervisor name, improved academic-credit font and higher-contrast opening typography; all other slides and shield unchanged.
 
 Opening checkpoint S01-15–17: ChatGPT `9cb388e`, Arena Refined `2349f89`. Removed figure caption, kept waiting corner labels hidden, and made original timed phase labels visible on landscape phones. Final corner labels remain unchanged pending approval.
+
+Slide 02 portrait reconstruction checkpoint: the ChatGPT preview source includes the new portrait-only scanner, local WebP asset mapping, and preloading (`eb7a7af`). The five final team photos are pending. Until provided, missing assets use anonymous silhouettes. This push requests a fresh preview build; deployment and tests must succeed before it is live.
