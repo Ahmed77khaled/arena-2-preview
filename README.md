@@ -54,3 +54,5 @@ Portrait refresh: Amr Yasser approved crop in ChatGPT `8a65ee2` and Arena Refine
 Portrait refresh: approved Amr Hossam close crop in ChatGPT `293545d` and Arena Refined `fe6f5cd`. Rebuild previews.
 
 ChatGPT preview: S01-B V3 Academic Supervision at `7fe3ea6`; rebuild independent previews.
+
+S01-B V3: rerun preview CI with revised opening-gate assertions and supervision tests (`bee0a63`).
