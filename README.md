@@ -52,3 +52,5 @@ Arena Refined S02 checkpoint: synchronized all nine file blobs from Arena's appr
 Portrait refresh: Amr Yasser approved crop in ChatGPT `8a65ee2` and Arena Refined `2086e52`. Rebuild previews.
 
 Portrait refresh: approved Amr Hossam close crop in ChatGPT `293545d` and Arena Refined `fe6f5cd`. Rebuild previews.
+
+ChatGPT preview: S01-B V3 Academic Supervision at `7fe3ea6`; rebuild independent previews.
