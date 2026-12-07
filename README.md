@@ -50,3 +50,5 @@ Slide 02 photo checkpoint: four original transparent WebP portraits added to the
 Arena Refined S02 checkpoint: synchronized all nine file blobs from Arena's approved patch (`d27e8c6`) in source commit `6b6fe948bdfe29e5b0d97cb3d964f2b2084f1207`. Rebuild independent preview routes.
 
 Portrait refresh: Amr Yasser approved crop in ChatGPT `8a65ee2` and Arena Refined `2086e52`. Rebuild previews.
+
+Portrait refresh: approved Amr Hossam close crop in ChatGPT `293545d` and Arena Refined `fe6f5cd`. Rebuild previews.
