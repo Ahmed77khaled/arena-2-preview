@@ -96,3 +96,5 @@ S03/S04 calm teaching motion: ChatGPT `71f5fcb`, Arena Refined `a9660de`; teachi
 S03 scan completion: ChatGPT `265f5f9`, Arena Refined `9802757`; one out-and-back sweep with fade-out and SCAN COMPLETE status, replays on re-entry, no infinite beam. S04 calm motion retained, S14 untouched.
 
 Approved S03 directional soft beam: ChatGPT `192a6a8`, Arena Refined `8e3e1ae`. Thin bright core, mirrored soft directional trail, feathered ends and scan-region clipping; one forward/reverse pass with completion state. Existing timing retained; S14 untouched.
+
+S05 ↔ S06 morph smoothness: ChatGPT `0d1c7f0`, Arena Refined `111a03a`. Dedicated 1.87-second settling window, no competing layer zoom/surge, staged architecture reveals, scoped animation event handling. Prior scan and other slide changes retained; S14 untouched.
