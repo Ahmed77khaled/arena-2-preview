@@ -94,3 +94,5 @@ Final visual follow-up S02/S09/S11/S13: ChatGPT `9010e71`, Arena Refined `681aa5
 S03/S04 calm teaching motion: ChatGPT `71f5fcb`, Arena Refined `a9660de`; teaching CSS animations and Problem counters run at 0.75x rather than 1.5x, preserving transitions, network and other slide timings. S14 remains untouched.
 
 S03 scan completion: ChatGPT `265f5f9`, Arena Refined `9802757`; one out-and-back sweep with fade-out and SCAN COMPLETE status, replays on re-entry, no infinite beam. S04 calm motion retained, S14 untouched.
+
+Approved S03 directional soft beam: ChatGPT `192a6a8`, Arena Refined `8e3e1ae`. Thin bright core, mirrored soft directional trail, feathered ends and scan-region clipping; one forward/reverse pass with completion state. Existing timing retained; S14 untouched.
