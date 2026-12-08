@@ -107,7 +107,34 @@ async function motionCase(v){
   await page.waitForFunction(()=>document.querySelectorAll('.team-canvas .cyber-portrait[data-complete="true"]').length===5,null,{timeout:16000});
   result.teamTotalMs=Date.now()-st;
   await page.screenshot({path:out+'/'+v+'-motion-team.png'});
-  for(const id of ids.slice(2,8))await step(page,v,id);
+  await step(page,v,'intro');
+  const scanState=()=>page.evaluate(()=>{
+    const q=s=>document.querySelector(s), beam=q('.ml-scan');
+    const anim=beam.getAnimations().find(a=>a.animationName==='intro-scan-pass');
+    const matrix=new DOMMatrix(getComputedStyle(beam).transform);
+    return {x:matrix.m41,opacity:+getComputedStyle(beam).opacity,
+      forward:+getComputedStyle(q('.ml-trail-forward')).opacity,
+      reverse:+getComputedStyle(q('.ml-trail-reverse')).opacity,
+      complete:+getComputedStyle(q('.intro-slide .scan-complete')).opacity,
+      rate:anim?.playbackRate??null,iterations:anim?.effect.getTiming().iterations??null,
+      playState:anim?.playState??null};
+  });
+  await page.waitForFunction(()=>{const b=document.querySelector('.ml-scan');const a=b?.getAnimations().find(x=>x.animationName==='intro-scan-pass');return a&&a.currentTime>5000&&a.currentTime<6400;},null,{timeout:20000});
+  result.scanForward=await scanState();
+  await page.screenshot({path:out+'/'+v+'-intro-scan-forward.png'});
+  await page.waitForFunction(()=>{const b=document.querySelector('.ml-scan');const a=b?.getAnimations().find(x=>x.animationName==='intro-scan-pass');return a&&a.currentTime>7900&&a.currentTime<9300;},null,{timeout:15000});
+  result.scanReverse=await scanState();
+  await page.screenshot({path:out+'/'+v+'-intro-scan-reverse.png'});
+  await page.waitForFunction(()=>+getComputedStyle(document.querySelector('.intro-slide .scan-complete')).opacity>.99,null,{timeout:12000});
+  result.scanFinished=await scanState();
+  await page.waitForTimeout(1200);
+  result.scanStaysHidden=(await scanState()).opacity<.01;
+  await page.screenshot({path:out+'/'+v+'-intro-scan-complete.png'});
+  await step(page,v,'problem');
+  await page.waitForTimeout(4000);
+  result.problemCounters=await page.locator('.problem-slide .stat-value').allTextContents();
+  result.problemPacketRate=await page.evaluate(()=>document.querySelector('.pk-problem').getAnimations().find(a=>a.animationName==='pk-move')?.playbackRate);
+  for(const id of ids.slice(4,8))await step(page,v,id);
   const row=page.locator('.preprocessing-canvas .pre-rows-value');
   const samples=await page.evaluate(async()=>{
    const node=document.querySelector('.preprocessing-canvas .pre-rows-value');
@@ -148,4 +175,4 @@ try{
 const errors=cases.flatMap(c=>c.errors).concat(runtime.flatMap(c=>c.errors));
 const geometryFlags=cases.reduce((n,c)=>n+c.slides.reduce((m,s)=>m+s.issues.length,0),0);
 console.log('SUMMARY',JSON.stringify({cases:cases.length,slides:cases.reduce((n,c)=>n+c.slides.length,0),geometryFlags,errors:errors.length}));
-if(errors.length||cases.some(c=>c.slides.length!==13||!c.toggle?.sameSlide||!c.toggle?.restored||!c.back)||runtime.some(c=>!c.openingStillPlaying||c.modeDuringOpening!=='cinematic'||!c.sameSlideDuringCounter||!c.cleanedRows?.includes('2,084,722')||!c.monotonic||!c.equationAfterFinal||!c.tagAfterFinal||!(c.countdownMs>=1500&&c.countdownMs<=2200)||!(c.intermediateHoldMs>=450&&c.intermediateHoldMs<=1000)))process.exitCode=1;
+if(errors.length||cases.some(c=>c.slides.length!==13||!c.toggle?.sameSlide||!c.toggle?.restored||!c.back)||runtime.some(c=>!c.scanForward||c.scanForward.rate!==.75||c.scanForward.iterations!==1||c.scanForward.forward<.95||c.scanForward.reverse>.05||!c.scanReverse||c.scanReverse.reverse<.95||c.scanReverse.forward>.05||!c.scanFinished||c.scanFinished.opacity>.01||c.scanFinished.complete<.99||!c.scanStaysHidden||c.problemPacketRate!==.75||!c.problemCounters?.some(s=>s.includes('75.3'))||!c.problemCounters?.some(s=>s.includes('26'))||!c.openingStillPlaying||c.modeDuringOpening!=='cinematic'||!c.sameSlideDuringCounter||!c.cleanedRows?.includes('2,084,722')||!c.monotonic||!c.equationAfterFinal||!c.tagAfterFinal||!(c.countdownMs>=1500&&c.countdownMs<=2200)||!(c.intermediateHoldMs>=450&&c.intermediateHoldMs<=1000)))process.exitCode=1;

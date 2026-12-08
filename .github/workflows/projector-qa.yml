@@ -12,18 +12,22 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - name: Confirm preview deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run watch 48098464864 --repo "${{ github.repository }}" --exit-status --interval 5
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: '48092145726'
+          run-id: '48098464864'
           github-token: ${{ github.token }}
           path: qa-artifact
       - name: Extract exact deployed build
         run: |
           mkdir -p qa-site/arena-2-preview
           tar -xf qa-artifact/artifact.tar -C qa-site/arena-2-preview
-          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = 9010e713a872de4365e96fb1b754a28174b5d384
-          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = 681aa5087158d843f0f00fd6625862b89941ae5a
+          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = 192a6a837a11a3131ce36fda30278bb8de9726d0
+          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = 8e3e1ae50c1362a39f0eb18b885663ebc4c46d09
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
