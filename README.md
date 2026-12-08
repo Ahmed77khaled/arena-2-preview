@@ -70,3 +70,5 @@ ChatGPT S02: restored approved presentation topic labels (`0414079`).
 Projector Phase 01 typography: ChatGPT `8df5536`, Arena Refined `86eff23`; future slide acceptance standard retained in both branches.
 
 Projector Phase 01-B Group A: ChatGPT `68b01c1`, Arena Refined `923405a`; expanded opening and team layouts, ChatGPT supervision handoff updated.
+
+Projector Phase 01-B Group B: ChatGPT `ce79017`, Arena Refined `7bd220b`; expanded S03–S06 layouts with shared geometry preserved.
