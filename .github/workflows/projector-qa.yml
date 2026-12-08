@@ -1,0 +1,42 @@
+name: Projector Phase 06 browser QA
+on:
+  push:
+    branches: [qa/projector-phase-06]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  visual-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: '48080490948'
+          github-token: ${{ github.token }}
+          path: qa-artifact
+      - name: Extract exact deployed build
+        run: |
+          mkdir -p qa-site/arena-2-preview
+          tar -xf qa-artifact/artifact.tar -C qa-site/arena-2-preview
+          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = 21d27b4bf39766bcb302f4872dce8dafc21a682c
+          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = 414cc44a7fba971c7f5d83fdcdcd89892ca84647
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated QA browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Browser QA
+        run: node qa/projector-browser.mjs
+      - name: Upload browser results and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: projector-phase06-browser-report
+          path: qa-results/
+          retention-days: 14
