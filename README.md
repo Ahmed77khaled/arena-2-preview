@@ -84,3 +84,5 @@ Projector Phase 03 Charts & Diagrams: ChatGPT `d55edca`, Arena Refined `18ba8d3`
 Projector Phase 04 Animation Optimization: ChatGPT `af9bc2e`, Arena Refined `a8128b2`; shared 1.5x logical motion clock, synchronized counters and opening, manual navigation retained.
 
 Projector Phase 05 Display Modes: ChatGPT `21d27b4`, Arena Refined `414cc44`; P switches persistent projector/cinematic visual modes without resetting slide state.
+
+Phase 06 isolated browser QA: checks the exact deployed Phase 05 artifact from workflow run 48080490948; produces screenshots and a JSON report without modifying production or preview deployment branches.
