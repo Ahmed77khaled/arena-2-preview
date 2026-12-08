@@ -134,7 +134,36 @@ async function motionCase(v){
   await page.waitForTimeout(4000);
   result.problemCounters=await page.locator('.problem-slide .stat-value').allTextContents();
   result.problemPacketRate=await page.evaluate(()=>document.querySelector('.pk-problem').getAnimations().find(a=>a.animationName==='pk-move')?.playbackRate);
-  for(const id of ids.slice(4,8))await step(page,v,id);
+  await step(page,v,'objectives');
+  await page.waitForTimeout(3600);
+  // Record frame intervals and transform state around the actual navigation.
+  await page.evaluate(()=>{
+    window.__morphFrames=[];
+    const start=performance.now(), f=document.querySelector('.frame');
+    const sample=t=>{
+      const n=document.querySelector('.journey .jnode'), layer=document.querySelector('.journey-layer');
+      window.__morphFrames.push({ms:t-start,slide:f.dataset.slide,motion:f.dataset.motion,x:new DOMMatrix(getComputedStyle(n).transform).m41,layer:getComputedStyle(layer).transform});
+      if(t-start<2600)requestAnimationFrame(sample);
+    };requestAnimationFrame(sample);
+  });
+  await step(page,v,'architecture');
+  await page.waitForFunction(()=>document.querySelector('.frame').dataset.motion==='focus',null,{timeout:6000});
+  result.morphAttribute=await frame(page).getAttribute('data-architecture-morph');
+  await page.waitForTimeout(1000);
+  const morphFrames=await page.evaluate(()=>window.__morphFrames);
+  const activeMorph=morphFrames.filter(x=>x.slide==='architecture'&&x.motion==='transition');
+  const gaps=activeMorph.slice(1).map((x,i)=>x.ms-activeMorph[i].ms).sort((a,b)=>a-b);
+  result.morph={durationMs:activeMorph.length?Math.round(activeMorph.at(-1).ms-activeMorph[0].ms):null,frames:activeMorph.length,p95FrameMs:gaps.length?Math.round(gaps[Math.floor((gaps.length-1)*.95)]):null,maxFrameMs:gaps.length?Math.round(gaps.at(-1)):null,stableLayer:activeMorph.every(x=>x.layer==='none'),nodeTravel:activeMorph.length?Math.round(Math.abs(activeMorph.at(-1).x-activeMorph[0].x)):0};
+  await page.screenshot({path:out+'/'+v+'-architecture-morph.png'});
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForFunction(()=>document.querySelector('.frame').dataset.slide==='objectives'&&document.querySelector('.frame').dataset.architectureMorph==='true');
+  await page.waitForFunction(()=>document.querySelector('.frame').dataset.motion==='focus',null,{timeout:6000});
+  result.reverseMorph=true;
+  await step(page,v,'architecture');
+  await page.waitForFunction(()=>document.querySelector('.frame').dataset.motion==='focus',null,{timeout:6000});
+  await step(page,v,'dataset');
+  result.morphScope=await frame(page).getAttribute('data-architecture-morph')==='false';
+  await step(page,v,'preprocessing');
   const row=page.locator('.preprocessing-canvas .pre-rows-value');
   const samples=await page.evaluate(async()=>{
    const node=document.querySelector('.preprocessing-canvas .pre-rows-value');
@@ -175,4 +204,4 @@ try{
 const errors=cases.flatMap(c=>c.errors).concat(runtime.flatMap(c=>c.errors));
 const geometryFlags=cases.reduce((n,c)=>n+c.slides.reduce((m,s)=>m+s.issues.length,0),0);
 console.log('SUMMARY',JSON.stringify({cases:cases.length,slides:cases.reduce((n,c)=>n+c.slides.length,0),geometryFlags,errors:errors.length}));
-if(errors.length||cases.some(c=>c.slides.length!==13||!c.toggle?.sameSlide||!c.toggle?.restored||!c.back)||runtime.some(c=>!c.scanForward||c.scanForward.rate!==.75||c.scanForward.iterations!==1||c.scanForward.forward<.95||c.scanForward.reverse>.05||!c.scanReverse||c.scanReverse.reverse<.95||c.scanReverse.forward>.05||!c.scanFinished||c.scanFinished.opacity>.01||c.scanFinished.complete<.99||!c.scanStaysHidden||c.problemPacketRate!==.75||!c.problemCounters?.some(s=>s.includes('75.3'))||!c.problemCounters?.some(s=>s.includes('26'))||!c.openingStillPlaying||c.modeDuringOpening!=='cinematic'||!c.sameSlideDuringCounter||!c.cleanedRows?.includes('2,084,722')||!c.monotonic||!c.equationAfterFinal||!c.tagAfterFinal||!(c.countdownMs>=1500&&c.countdownMs<=2200)||!(c.intermediateHoldMs>=450&&c.intermediateHoldMs<=1000)))process.exitCode=1;
+if(errors.length||cases.some(c=>c.slides.length!==13||!c.toggle?.sameSlide||!c.toggle?.restored||!c.back)||runtime.some(c=>c.morphAttribute!=='true'||!c.reverseMorph||!c.morphScope||!c.morph?.stableLayer||!(c.morph.durationMs>=1400&&c.morph.durationMs<=2400)||c.morph.nodeTravel<30||!c.scanForward||c.scanForward.rate!==.75||c.scanForward.iterations!==1||c.scanForward.forward<.95||c.scanForward.reverse>.05||!c.scanReverse||c.scanReverse.reverse<.95||c.scanReverse.forward>.05||!c.scanFinished||c.scanFinished.opacity>.01||c.scanFinished.complete<.99||!c.scanStaysHidden||c.problemPacketRate!==.75||!c.problemCounters?.some(s=>s.includes('75.3'))||!c.problemCounters?.some(s=>s.includes('26'))||!c.openingStillPlaying||c.modeDuringOpening!=='cinematic'||!c.sameSlideDuringCounter||!c.cleanedRows?.includes('2,084,722')||!c.monotonic||!c.equationAfterFinal||!c.tagAfterFinal||!(c.countdownMs>=1500&&c.countdownMs<=2200)||!(c.intermediateHoldMs>=450&&c.intermediateHoldMs<=1000)))process.exitCode=1;
