@@ -86,3 +86,5 @@ Projector Phase 04 Animation Optimization: ChatGPT `af9bc2e`, Arena Refined `a81
 Projector Phase 05 Display Modes: ChatGPT `21d27b4`, Arena Refined `414cc44`; P switches persistent projector/cinematic visual modes without resetting slide state.
 
 S08 presenter adjustment: ChatGPT `253e1ab`, Arena Refined `8bed5d6`. Duplicate removal counter now runs for 1.8s real time, then conflict removal and final equation. Prior browser QA is for Phase 05.
+
+S05 visual review follow-up: ChatGPT `1d93b56`, Arena Refined `787cfb2`; five bounded objective cards and real gutters aligned with existing SVG centers. S08 timing retained. S11 footer and Arena S13 narration proximity identified for further review; no S14 changes.
