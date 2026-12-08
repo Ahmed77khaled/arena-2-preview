@@ -15,15 +15,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: '48088731969'
+          run-id: '48092145726'
           github-token: ${{ github.token }}
           path: qa-artifact
       - name: Extract exact deployed build
         run: |
           mkdir -p qa-site/arena-2-preview
           tar -xf qa-artifact/artifact.tar -C qa-site/arena-2-preview
-          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = 253e1ab515cdba6638fd8b6d769293bb87806626
-          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = 8bed5d64826870baa19cfb32a54d34fd68c99e3a
+          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = 9010e713a872de4365e96fb1b754a28174b5d384
+          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = 681aa5087158d843f0f00fd6625862b89941ae5a
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
