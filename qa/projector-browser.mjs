@@ -88,15 +88,33 @@ async function motionCase(v){
   result.teamTotalMs=Date.now()-st;
   await page.screenshot({path:out+'/'+v+'-motion-team.png'});
   for(const id of ids.slice(2,8))await step(page,v,id);
-  await page.waitForTimeout(2400);await page.keyboard.press('p');
+  const row=page.locator('.preprocessing-canvas .pre-rows-value');
+  const samples=await page.evaluate(async()=>{
+   const node=document.querySelector('.preprocessing-canvas .pre-rows-value');
+   const math=document.querySelector('.preprocessing-canvas .pre-math');
+   const tag=document.querySelector('.preprocessing-canvas .pre-tag');
+   const start=performance.now(), points=[];
+   while(performance.now()-start<6100){
+    points.push({ms:Math.round(performance.now()-start),rows:Number(node.textContent.replace(/,/g,'')),equationOpacity:Number(getComputedStyle(math).opacity),tagOpacity:Number(getComputedStyle(tag).opacity)});
+    await new Promise(r=>setTimeout(r,50));
+   }
+   return points;
+  });
+  result.samples=samples;
+  const first=samples.find(x=>x.rows<2099976), intermediate=samples.find(x=>x.rows===2084723), final=samples.find(x=>x.rows===2084722);
+  result.countdownMs=intermediate&&first?intermediate.ms-first.ms:null;
+  result.intermediateHoldMs=final&&intermediate?final.ms-intermediate.ms:null;
+  result.monotonic=samples.every((x,i)=>!i||x.rows<=samples[i-1].rows);
+  result.equationAfterFinal=!!final&&samples.every(x=>x.ms>=final.ms||x.equationOpacity<0.05);
+  result.tagAfterFinal=!!final&&samples.every(x=>x.ms>=final.ms||x.tagOpacity<0.05);
+  await page.keyboard.press('p');
   result.sameSlideDuringCounter=await state(page)==='preprocessing';
-  await page.waitForTimeout(1500);
-  result.cleanedRows=await page.locator('.preprocessing-canvas .pre-rows-value').innerText();
+  result.cleanedRows=await row.innerText();
   await page.screenshot({path:out+'/'+v+'-motion-preprocessing.png'});
   for(const id of ids.slice(8))await step(page,v,id);
   await page.waitForTimeout(6500);await page.screenshot({path:out+'/'+v+'-motion-rf.png'});
  }catch(e){result.errors.push(String(e));}finally{await page.close();}
- runtime.push(result);console.log('MOTION',JSON.stringify(result));
+ runtime.push(result);console.log('MOTION',JSON.stringify({...result,samples:undefined}));
 }
 try{
  for(const v of ['chatgpt','arena']){
@@ -110,4 +128,4 @@ try{
 const errors=cases.flatMap(c=>c.errors).concat(runtime.flatMap(c=>c.errors));
 const geometryFlags=cases.reduce((n,c)=>n+c.slides.reduce((m,s)=>m+s.issues.length,0),0);
 console.log('SUMMARY',JSON.stringify({cases:cases.length,slides:cases.reduce((n,c)=>n+c.slides.length,0),geometryFlags,errors:errors.length}));
-if(errors.length||cases.some(c=>c.slides.length!==13||!c.toggle?.sameSlide||!c.toggle?.restored||!c.back)||runtime.some(c=>!c.openingStillPlaying||c.modeDuringOpening!=='cinematic'||!c.sameSlideDuringCounter||!c.cleanedRows?.includes('2,084,722')))process.exitCode=1;
+if(errors.length||cases.some(c=>c.slides.length!==13||!c.toggle?.sameSlide||!c.toggle?.restored||!c.back)||runtime.some(c=>!c.openingStillPlaying||c.modeDuringOpening!=='cinematic'||!c.sameSlideDuringCounter||!c.cleanedRows?.includes('2,084,722')||!c.monotonic||!c.equationAfterFinal||!c.tagAfterFinal||!(c.countdownMs>=1500&&c.countdownMs<=2200)||!(c.intermediateHoldMs>=450&&c.intermediateHoldMs<=1000)))process.exitCode=1;
