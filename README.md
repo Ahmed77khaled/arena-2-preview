@@ -66,3 +66,5 @@ ChatGPT S02: approved presentation topics under short names (`073ea26`).
 ChatGPT S02: names-only card review; presentation topics retained (`dfeb824`).
 
 ChatGPT S02: restored approved presentation topic labels (`0414079`).
+
+Projector Phase 01 typography: ChatGPT `8df5536`, Arena Refined `86eff23`; future slide acceptance standard retained in both branches.
