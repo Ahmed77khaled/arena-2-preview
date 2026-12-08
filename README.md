@@ -82,3 +82,5 @@ Projector Phase 02 Colors & Contrast: ChatGPT `ee5f173`, Arena Refined `9318539`
 Projector Phase 03 Charts & Diagrams: ChatGPT `d55edca`, Arena Refined `18ba8d3`; thicker semantic strokes, chart bars/ring and clearer axes; original values, routes and timings retained.
 
 Projector Phase 04 Animation Optimization: ChatGPT `af9bc2e`, Arena Refined `a8128b2`; shared 1.5x logical motion clock, synchronized counters and opening, manual navigation retained.
+
+Projector Phase 05 Display Modes: ChatGPT `21d27b4`, Arena Refined `414cc44`; P switches persistent projector/cinematic visual modes without resetting slide state.
