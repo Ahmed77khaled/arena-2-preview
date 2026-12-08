@@ -92,3 +92,5 @@ S05 visual review follow-up: ChatGPT `1d93b56`, Arena Refined `787cfb2`; five bo
 Final visual follow-up S02/S09/S11/S13: ChatGPT `9010e71`, Arena Refined `681aa50`. Portrait slots enlarged, donut counter inherits intended large size, ML summary clears footer, Arena RF narration and pill geometry improved. S05/S08 fixes retained; S14 not started.
 
 S03/S04 calm teaching motion: ChatGPT `71f5fcb`, Arena Refined `a9660de`; teaching CSS animations and Problem counters run at 0.75x rather than 1.5x, preserving transitions, network and other slide timings. S14 remains untouched.
+
+S03 scan completion: ChatGPT `265f5f9`, Arena Refined `9802757`; one out-and-back sweep with fade-out and SCAN COMPLETE status, replays on re-entry, no infinite beam. S04 calm motion retained, S14 untouched.
