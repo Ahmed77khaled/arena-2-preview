@@ -1,7 +1,7 @@
-name: Phase D5 — Cinematic performance
+name: Phase D5 — Desktop frame diagnosis
 on:
   push:
-    branches: [qa/phase-d5-cinematic-audit]
+    branches: [qa/phase-d5-desktop-diagnosis]
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,10 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         variant: [chatgpt, arena]
-        viewport: [desktop, mobile]
     env:
       VARIANT: ${{ matrix.variant }}
-      VIEWPORT: ${{ matrix.viewport }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -52,104 +50,13 @@ jobs:
       - run: |
           npm install --no-save --no-package-lock playwright@1.51.1
           npx playwright install --with-deps chromium
-      - name: Measure load, frame cadence, long tasks and repeated navigation
+      - name: Compare repeated desktop playback on one runner
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory qa-site >/tmp/d5-server.log 2>&1 &
-          cat > audit.mjs <<'JS'
-          import { chromium } from 'playwright';
-          import { writeFile } from 'node:fs/promises';
-          const browser=await chromium.launch({headless:true});
-          const ids=['opening','team','intro','problem','objectives','architecture','dataset','preprocessing','features','imbalance','ml','dt','rf'];
-          const windows={team:4500,intro:5500,problem:5000,objectives:4200,architecture:6500,dataset:3500,preprocessing:6000,features:3300,imbalance:4200,ml:4400,dt:7200,rf:6500};
-          const desktop=process.env.VIEWPORT==='desktop';
-          const cases=[[process.env.VARIANT,desktop?1440:844,desktop?810:390,desktop?1:2,false]];
-          const browserCdp=await browser.newBrowserCDPSession();
-          async function cpuSnapshot(){
-            const {processInfo}=await browserCdp.send('SystemInfo.getProcessInfo');
-            return new Map(processInfo.map(p=>[p.id,p.cpuTime]));
-          }
-          const results=[];
-          async function run([v,w,h,cpu,reduced]){
-            const key=[v,w,h,'cpu'+cpu,'cinematic'].join('-');
-            const row={key,slides:[],errors:[],warnings:[]};
-            const p=await browser.newPage({viewport:{width:w,height:h},reducedMotion:reduced?'reduce':'no-preference'});
-            const cdp=await p.context().newCDPSession(p);
-            await cdp.send('Performance.enable');
-            await cdp.send('Emulation.setCPUThrottlingRate',{rate:cpu});
-            p.on('pageerror',e=>row.errors.push(String(e)));
-            p.on('requestfailed',r=>row.errors.push(r.failure()?.errorText+' '+r.url()));
-            p.on('response',r=>{if(r.status()>=400)row.errors.push(r.status()+' '+r.url());});
-            await p.addInitScript(()=>{
-              window.__perf={long:[],errors:[]};
-              if(PerformanceObserver.supportedEntryTypes.includes('longtask'))new PerformanceObserver(l=>{for(const e of l.getEntries())window.__perf.long.push({start:e.startTime,duration:e.duration});}).observe({type:'longtask',buffered:true});
-            });
-            const pct=(a,q)=>a.length?a.slice().sort((x,y)=>x-y)[Math.min(a.length-1,Math.floor(q*(a.length-1)))]:null;
-            async function sample(ms){
-              const r=await p.evaluate(async ms=>{
-                const start=performance.now(),times=[];
-                await new Promise(resolve=>{let last=start;const step=t=>{times.push(t-last);last=t;if(t-start>=ms)resolve();else requestAnimationFrame(step);};requestAnimationFrame(step);});
-                const end=performance.now(),f=document.querySelector('.frame');
-                return {elapsed:end-start,times,long:window.__perf.long.filter(e=>e.start>=start&&e.start<end),id:f.dataset.slide,nodes:document.querySelectorAll('*').length,animations:f.getAnimations({subtree:true}).filter(a=>a.playState==='running').length};
-              },ms);
-              return {id:r.id,elapsed:r.elapsed,frames:r.times.length,rafHz:r.times.length*1000/r.elapsed,p50ms:pct(r.times,.5),p95ms:pct(r.times,.95),maxGapMs:Math.max(...r.times),gapsOver50ms:r.times.filter(x=>x>50).length,longTasks:r.long.length,longTaskMs:r.long.reduce((n,e)=>n+e.duration,0),nodes:r.nodes,runningAnimations:r.animations};
-            }
-            async function heap(){await cdp.send('HeapProfiler.collectGarbage');const m=await cdp.send('Performance.getMetrics');const d=Object.fromEntries(m.metrics.map(x=>[x.name,x.value]));return {heapUsed:d.JSHeapUsedSize,heapTotal:d.JSHeapTotalSize,nodes:d.Nodes,documents:d.Documents,listeners:d.JSEventListeners};}
-            async function wait(id){await p.waitForFunction(id=>document.querySelector('.frame')?.dataset.slide===id,id,{timeout:20000});await p.waitForFunction(()=>{const f=document.querySelector('.frame');return f.dataset.supervision!=='active'&&f.dataset.motion!=='transition';},null,{timeout:22000});}
-            try{
-              const url='http://127.0.0.1:8765/arena-2-preview/'+(v==='arena'?'arena-refined/':'')+'?mode=cinematic';
-              await p.goto(url,{waitUntil:'load'});await p.locator('.frame').waitFor();
-              await p.waitForFunction(()=>document.querySelector('.frame')?.dataset.displayMode==='cinematic');
-              row.mode=await p.locator('.frame').getAttribute('data-display-mode');
-              await p.waitForTimeout(350);
-              row.load=await p.evaluate(()=>{const n=performance.getEntriesByType('navigation')[0];const r=performance.getEntriesByType('resource');return {domContentLoadedMs:n.domContentLoadedEventEnd,loadMs:n.loadEventEnd,resources:r.length,transferBytes:r.reduce((a,x)=>a+x.transferSize,0),encodedBytes:r.reduce((a,x)=>a+x.encodedBodySize,0),resourceList:r.map(x=>({name:new URL(x.name).pathname,bytes:x.encodedBodySize,duration:x.duration}))};});
-              row.before=await heap();
-              const cpuStart=await cpuSnapshot(), wallStart=performance.now();
-              await p.keyboard.press('ArrowRight');
-              row.slides.push(await sample(reduced?650:7200));
-              await p.waitForFunction(()=>document.querySelector('.frame').dataset.openingState==='complete',null,{timeout:25000});
-              for(const id of ids.slice(1)){
-                await p.keyboard.press('ArrowRight');
-                await p.waitForFunction(id=>document.querySelector('.frame').dataset.slide===id,id,{timeout:22000});
-                row.slides.push(await sample(reduced?650:windows[id]));
-                await wait(id);
-              }
-              const cpuEnd=await cpuSnapshot(), wallSeconds=(performance.now()-wallStart)/1000;
-              const cpuSeconds=[...cpuEnd].reduce((sum,[id,t])=>sum+Math.max(0,t-(cpuStart.get(id)??0)),0);
-              row.cpu={scope:'live Chromium process tree during first slide traversal',wallSeconds,cpuSeconds,oneCorePercent:100*cpuSeconds/wallSeconds};
-              row.afterFirstPass=await heap();
-              for(let repeat=0;repeat<3;repeat++){
-                for(const id of ['dt','ml','imbalance','features','preprocessing','dataset','architecture','objectives','problem','intro','team']){
-                  await p.keyboard.press('ArrowLeft');await wait(id);
-                }
-                for(const id of ids.slice(2)){await p.keyboard.press('ArrowRight');await wait(id);}
-                row['afterCycle'+(repeat+1)]=await heap();
-              }
-              row.final=await heap();
-              row.heapGrowthBytes=row.final.heapUsed-row.afterFirstPass.heapUsed;
-              row.nodeGrowth=row.final.nodes-row.afterFirstPass.nodes;
-              row.listenerGrowth=row.final.listeners-row.afterFirstPass.listeners;
-              row.loadFinal=await p.evaluate(()=>performance.getEntriesByType('resource').map(x=>({name:new URL(x.name).pathname,bytes:x.encodedBodySize})));
-              // Diagnostic thresholds, not claims about real hardware FPS or a proven leak.
-              if(row.heapGrowthBytes>Math.max(5*1024*1024,row.afterFirstPass.heapUsed*.25))row.warnings.push('post-GC heap growth warrants inspection');
-              if(row.nodeGrowth>Math.max(100,row.afterFirstPass.nodes*.1))row.warnings.push('DOM node growth warrants inspection');
-              if(row.listenerGrowth>30)row.warnings.push('listener growth warrants inspection');
-              for(const s of row.slides)if(s.p95ms>35||s.gapsOver50ms/s.frames>.05)row.warnings.push(s.id+': frame cadence warning');
-              await p.screenshot({path:'qa-results/'+key+'.png'});
-            }catch(e){row.errors.push(String(e));}
-            finally{await p.close();results.push(row);console.log('D5_CASE '+JSON.stringify({...row,load:row.load?{...row.load,resourceList:undefined}:null,loadFinal:undefined}));}
-          }
-          // Run sequentially to avoid competing browser pages biasing frame measurements.
-          for(const c of cases)await run(c);
-          await browser.close();
-          await writeFile('qa-results/report.json',JSON.stringify(results,null,2));
-          const failed=results.filter(r=>r.errors.length||r.slides.length!==13||!r.final||r.slides.some((s,i)=>s.id!==ids[i]));
-          console.log('D5_SUMMARY '+JSON.stringify({cases:results.length,slideSamples:results.reduce((n,r)=>n+r.slides.length,0),expected:cases.length*ids.length,failed:failed.map(r=>r.key),warnings:results.map(r=>({key:r.key,warnings:r.warnings})).filter(r=>r.warnings.length)}));
-          if(failed.length)process.exitCode=1;
-          JS
-          node audit.mjs
+          node qa/d5-desktop-diagnosis.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: phase-d5-cinematic-${{ matrix.variant }}-${{ matrix.viewport }}
+          name: d5-desktop-diagnosis-${{ matrix.variant }}
           path: qa-results/
           retention-days: 14
