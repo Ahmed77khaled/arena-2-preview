@@ -146,3 +146,5 @@ Retry latest user refinements with exact one-second morph timing guard: ChatGPT 
 Arena S05 mobile footer clearance correction; ChatGPT `ead8fcb` unchanged, Arena `adaf9a0`. Actual architecture handoff measured 976/990ms in previous QA.
 
 S14 ChatGPT only — XGBoost sequential additive-score scene `51cba42`; Arena Refined remains `adaf9a0` pending independent Arena implementation. Browser acceptance pending.
+
+S14 ChatGPT mobile role-strip clearance correction `809a823`; Arena unchanged.
