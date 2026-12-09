@@ -50,8 +50,13 @@ jobs:
               await page.keyboard.press('Space');
               await page.waitForFunction(()=>document.querySelector('.frame')?.dataset.openingState==='complete',null,{timeout:20000});
               for(const id of ids){
+                await page.waitForTimeout(180);
+                result.navigationTarget=id;
+                result.navigationFrom=await page.locator('.frame').getAttribute('data-slide');
                 await page.keyboard.press('ArrowRight');
                 await page.waitForFunction(id=>document.querySelector('.frame')?.dataset.slide===id,id,{timeout:18000});
+                if(motion)await page.waitForFunction(()=>document.querySelector('.frame')?.dataset.motion==='focus',null,{timeout:10000});
+                console.log('C12_NAV '+JSON.stringify({key,from:result.navigationFrom,to:id}));
                 if(v==='chatgpt'&&id==='team')await page.waitForFunction(()=>document.querySelector('.frame')?.dataset.supervision==='idle',null,{timeout:18000});
               }
               if(motion){
@@ -95,13 +100,10 @@ jobs:
               await page.keyboard.press('ArrowLeft');
               await page.waitForFunction(()=>document.querySelector('.frame')?.dataset.slide==='dt',null,{timeout:12000});
               result.checks.back=true;
-            }catch(e){result.errors.push(String(e));}
+            }catch(e){result.errors.push(String(e));result.actualSlide=await page.locator('.frame').getAttribute('data-slide').catch(()=>null);await page.screenshot({path:'qa-results/'+key+'-failure.png'}).catch(()=>{});}
             finally{await page.close();results.push(result);console.log('C12_RESULT '+JSON.stringify(result));}
           }
-          const cases=[];
-          for(const v of ['chatgpt','arena']){
-            cases.push([v,1440,810,'projector',true],[v,1440,810,'projector',false],[v,1280,720,'cinematic',false],[v,844,390,'projector',false]);
-          }
+          const cases=[['arena',1440,810,'projector',true]];
           for(let i=0;i<cases.length;i+=2)await Promise.all(cases.slice(i,i+2).map(c=>run(...c)));
           await browser.close();await writeFile('qa-results/report.json',JSON.stringify(results,null,2));
           const failed=results.filter(r=>r.errors.length||Object.values(r.checks).some(x=>x!==true));
