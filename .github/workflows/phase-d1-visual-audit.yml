@@ -1,0 +1,102 @@
+name: Phase D1 — First 13 visual audit
+on:
+  push:
+    branches: [qa/phase-d1-visual-audit]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: 48279999282
+          github-token: ${{ github.token }}
+          path: qa-artifact
+      - name: Verify frozen C13-05 sources
+        run: |
+          mkdir -p qa-site/arena-2-preview qa-results
+          tar -xf qa-artifact/artifact.tar -C qa-site/arena-2-preview
+          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "db83ae2e176874c748ff85afa5a89d914cc314ee"
+          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "3aca35530b90a57092d5fef8c15211ff044a16f4"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Capture all 13 slides in six settled viewport cases
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory qa-site >/tmp/d1-server.log 2>&1 &
+          cat > audit.mjs <<'JS'
+          import { chromium } from 'playwright';
+          import { writeFile } from 'node:fs/promises';
+          const browser=await chromium.launch({headless:true});
+          const ids=['team','intro','problem','objectives','architecture','dataset','preprocessing','features','imbalance','ml','dt','rf'];
+          const cases=['chatgpt','arena'].flatMap(v=>[[v,1440,810,'projector'],[v,1280,720,'cinematic'],[v,844,390,'projector']]);
+          const results=[];
+          async function run([v,w,h,mode]){
+            const key=[v,w,h,mode].join('-'), row={key,slides:[],errors:[]};
+            const p=await browser.newPage({viewport:{width:w,height:h},reducedMotion:'reduce'});
+            p.on('pageerror',e=>row.errors.push(String(e)));
+            p.on('response',r=>{if(r.status()>=400)row.errors.push(r.status()+' '+r.url());});
+            async function capture(n,id){
+              await p.waitForTimeout(250);
+              const info=await p.evaluate(()=>{
+                const f=document.querySelector('.frame'), s=f.querySelector('.slide[data-active="true"]')||f;
+                const frame=f.getBoundingClientRect(), footer=f.querySelector('.deck-bar')?.getBoundingClientRect();
+                const headings=[...s.querySelectorAll('h1,h2')].map(e=>e.textContent.trim());
+                const candidates=[], walker=document.createTreeWalker(s,NodeFilter.SHOW_TEXT);
+                while(walker.nextNode()){
+                  const n=walker.currentNode,e=n.parentElement,t=n.textContent.trim();if(!t||!e)continue;
+                  if(e.closest('.sr-only,[aria-hidden="true"]'))continue;
+                  let hidden=false;for(let a=e;a&&a!==f;a=a.parentElement){const c=getComputedStyle(a);if(c.display==='none'||c.visibility==='hidden'||+c.opacity<.1){hidden=true;break;}}
+                  if(hidden)continue;
+                  const range=document.createRange();range.selectNodeContents(n);
+                  for(const b of range.getClientRects()){
+                    if(b.width<1||b.height<1)continue;
+                    const outside=Math.max(frame.left-b.left,b.right-frame.right,frame.top-b.top,b.bottom-frame.bottom);
+                    const footerCross=footer&&Math.min(b.right,footer.right)-Math.max(b.left,footer.left)>2&&Math.min(b.bottom,footer.bottom)-Math.max(b.top,footer.top)>2&&!e.closest('.deck-bar');
+                    if(outside>2||footerCross)candidates.push({text:t.slice(0,120),tag:e.tagName,className:typeof e.className==='string'?e.className:e.getAttribute('class'),outside,footerCross:!!footerCross,box:b.toJSON()});
+                  }
+                }
+                const brokenImages=[...s.querySelectorAll('img')].filter(e=>!e.complete||e.naturalWidth===0).map(e=>e.getAttribute('src'));
+                return {active:f.dataset.slide,mode:f.dataset.displayMode,headings,frame:frame.toJSON(),candidates,brokenImages};
+              });
+              await p.screenshot({path:'qa-results/'+key+'-'+String(n).padStart(2,'0')+'-'+id+'.png'});
+              row.slides.push({n,id,...info});
+            }
+            try{
+              await p.goto('http://127.0.0.1:8765/arena-2-preview/'+(v==='arena'?'arena-refined/':'')+'?mode='+mode);
+              await p.locator('.frame').waitFor({state:'attached'});
+              await p.keyboard.press('Space');
+              await p.waitForFunction(()=>document.querySelector('.frame')?.dataset.openingState==='complete',null,{timeout:20000});
+              await capture(1,'opening');
+              for(const [i,id] of ids.entries()){
+                await p.waitForTimeout(180);await p.keyboard.press('ArrowRight');
+                await p.waitForFunction(id=>document.querySelector('.frame')?.dataset.slide===id,id,{timeout:18000});
+                if(v==='chatgpt'&&id==='team')await p.waitForFunction(()=>document.querySelector('.frame')?.dataset.supervision==='idle',null,{timeout:18000});
+                await capture(i+2,id);
+              }
+            }catch(e){row.errors.push(String(e));}
+            finally{await p.close();results.push(row);console.log('D1_RESULT '+JSON.stringify({key,slides:row.slides.length,errors:row.errors,findings:row.slides.filter(s=>s.candidates.length||s.brokenImages.length).map(s=>({id:s.id,candidates:s.candidates,brokenImages:s.brokenImages}))}));}
+          }
+          for(let i=0;i<cases.length;i+=2)await Promise.all(cases.slice(i,i+2).map(run));
+          await browser.close();await writeFile('qa-results/report.json',JSON.stringify(results,null,2));
+          const captured=results.reduce((n,r)=>n+r.slides.length,0);
+          console.log('D1_SUMMARY '+JSON.stringify({cases:results.length,captured,expected:78,errors:results.flatMap(r=>r.errors),candidateSlides:results.reduce((n,r)=>n+r.slides.filter(s=>s.candidates.length).length,0)}));
+          if(captured!==78||results.some(r=>r.errors.length||r.slides.some(s=>s.brokenImages.length)))process.exitCode=1;
+          JS
+          node audit.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-d1-visual-evidence
+          path: qa-results/
+          retention-days: 14
