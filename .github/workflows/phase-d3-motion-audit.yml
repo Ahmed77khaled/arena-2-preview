@@ -1,0 +1,134 @@
+name: Phase D3 — Automatic animation audit
+on:
+  push:
+    branches: [qa/phase-d3-motion-audit]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: 48295787990
+          github-token: ${{ github.token }}
+          path: qa-artifact
+      - name: Verify frozen source heads
+        run: |
+          mkdir -p qa-site/arena-2-preview qa-results
+          tar -xf qa-artifact/artifact.tar -C qa-site/arena-2-preview
+          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "ead8fcbf29a599b5f2c1d8f3bad4ed94b41b444f"
+          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "adaf9a016c0552ea03cb32b00705e07dc8e2590e"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Record natural animation, opening gate, counters and final states
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory qa-site >/tmp/d3-server.log 2>&1 &
+          cat > audit.mjs <<'JS'
+          import { chromium } from 'playwright';
+          import { writeFile } from 'node:fs/promises';
+          const browser=await chromium.launch({headless:true});
+          const ids=['team','intro','problem','objectives','architecture','dataset','preprocessing','features','imbalance','ml','dt','rf'];
+          const cases=['chatgpt','arena'].flatMap(v=>[[v,1440,810,true],[v,844,390,true],[v,1440,810,false]]);
+          const results=[];
+          const anchors={
+            team:['.team-intro','.team-cards li'],
+            intro:['.deck-title','.viz-label.benign','.viz-label.hostile','.ml-chip'],
+            problem:['.deck-title','.traffic-panel.benign','.traffic-panel.hostile','.challenge'],
+            objectives:['.deck-title','.obj-stage','.obj-takeaway'],
+            architecture:['.deck-title','.arch-flow-card'],
+            dataset:['.deck-title','.ds-stat','.ds-count'],
+            preprocessing:['.deck-title','.pre-step','.pre-rows','.pre-tag','.pre-math'],
+            features:['.deck-title','.fx-panel-x','.fx-panel-excluded','.fx-panel-target','.fx-policy'],
+            imbalance:['.deck-title','.im-rowlb','.im-count','.im-cnote'],
+            ml:['.deck-title','.ml-b-model','.ml-b-eval','.ml-question'],
+            dt:['.deck-title','.dt-cond','.dt-class','.dt-question'],
+            rf:['.deck-title','.rf-comparison','.rf-question']
+          };
+          const windows={team:6500,intro:8000,problem:7000,objectives:6500,architecture:9500,dataset:5200,preprocessing:6400,features:4600,imbalance:5900,ml:5200,dt:7800,rf:7100};
+          async function run([v,w,h,motion]){
+            const key=[v,w,h,motion?'motion':'reduced'].join('-'), row={key,slides:[],errors:[],opening:{}};
+            const p=await browser.newPage({viewport:{width:w,height:h},reducedMotion:motion?'no-preference':'reduce'});
+            p.on('pageerror',e=>row.errors.push(String(e)));
+            p.on('response',r=>{if(r.status()>=400)row.errors.push(r.status()+' '+r.url());});
+            try{
+              await p.goto('http://127.0.0.1:8765/arena-2-preview/'+(v==='arena'?'arena-refined/':'')+'?mode=projector');
+              await p.locator('.frame').waitFor({state:'attached'});
+              await p.waitForTimeout(300);
+              const state=()=>p.evaluate(()=>({id:document.querySelector('.frame').dataset.slide,mode:document.querySelector('.frame').dataset.openingState}));
+              row.opening.before=await state();await p.keyboard.press('ArrowRight');await p.waitForTimeout(250);row.opening.blocked=await state();
+              const start=Date.now();await p.keyboard.press('Space');
+              await p.waitForFunction(()=>document.querySelector('.frame')?.dataset.openingState==='complete',null,{timeout:22000});
+              row.opening.duration=Date.now()-start;row.opening.after=await state();
+              row.opening.title=await p.locator('main h1').evaluate(e=>({text:e.textContent,opacity:+getComputedStyle(e).opacity}));
+              row.opening.pass=row.opening.before.mode==='waiting'&&row.opening.blocked.id==='opening'&&row.opening.blocked.mode==='waiting'&&row.opening.after.id==='opening'&&row.opening.title.opacity>.98&&(motion?row.opening.duration>=5800&&row.opening.duration<=8500:row.opening.duration<1500);
+              await p.screenshot({path:'qa-results/'+key+'-01-opening.png'});
+              for(const [i,id] of ids.entries()){
+                await p.keyboard.press('ArrowRight');
+                await p.waitForFunction(id=>document.querySelector('.frame')?.dataset.slide===id,id,{timeout:18000});
+                const specs=anchors[id].concat(id==='rf'?[v==='arena'?'.rf-chip':'.rf-vote',v==='arena'?'.rf-result':'.rf-voting-result']:[]);
+                const result=await p.evaluate(async ({id,specs,motion,budget})=>{
+                  const f=document.querySelector('.frame'),s=f.querySelector('.slide[data-active="true"]'), t0=performance.now(), seen={}, rates={}, series=[], counts={};
+                  const selectors=specs.flatMap(k=>[...s.querySelectorAll(k)].map((e,i)=>({k:k+'#'+i,e})));
+                  const opacity=e=>{let o=1;for(let a=e;a&&a!==s.parentElement;a=a.parentElement){const st=getComputedStyle(a);if(st.display==='none'||st.visibility==='hidden')return 0;o*=+st.opacity;}return o;};
+                  const numeric=id==='preprocessing'?['.pre-rows-value span']:id==='dataset'?['.ds-stat-value span','.ds-count span']:id==='problem'?['.stat-value > span']:id==='ml'?['.ml-b-box strong']:[];
+                  const counters=numeric.flatMap(k=>[...s.querySelectorAll(k)].map((e,i)=>({k:k+'#'+i,e})));
+                  function sample(){
+                    const t=performance.now()-t0;
+                    for(const {k,e} of selectors){const o=opacity(e), r=seen[k]??={first:null,full:null,initial:o,final:o};if(o>.1&&r.first===null)r.first=t;if(o>.97&&r.full===null)r.full=t;r.final=o;}
+                    for(const {k,e} of counters){const value=e.textContent.trim(),list=counts[k]??=[];if(!list.length||list.at(-1).value!==value)list.push({t,value});}
+                    for(const a of s.getAnimations({subtree:true})){const e=a.effect?.target;if(!(e instanceof Element)||!('animationName' in a))continue;const n=a.animationName, k=n+'|'+a.playbackRate;rates[k]=(rates[k]||0)+1;}
+                    if(id==='rf')series.push({t,captions:[...s.querySelectorAll('.rf-cap')].map(opacity),meter:[...s.querySelectorAll('.rf-meter span,.rf-voting-meter span')].map(opacity),result:opacity(s.querySelector('.rf-result,.rf-voting-result')),question:opacity(s.querySelector('.rf-question'))});
+                  }
+                  sample();
+                  while(performance.now()-t0<budget){await new Promise(r=>setTimeout(r,90));sample();}
+                  return {seen,rates,counts,series,stillActive:f.dataset.slide===id,supervision:f.dataset.supervision,missing:specs.filter(k=>!s.querySelector(k))};
+                },{id,specs,motion,budget:motion?windows[id]:450});
+                const checks={active:result.stillActive,anchorsPresent:result.missing.length===0,finalVisible:Object.values(result.seen).every(x=>x.final>.95)};
+                if(motion&&id!=='team'){
+                  const expected=id==='intro'||id==='problem'?0.75:id==='objectives'||id==='architecture'?1.35:1.5;
+                  checks.teachingClock=Object.keys(result.rates).some(k=>k.endsWith('|'+expected));
+                }
+                if(id==='team'){checks.supervisionComplete=v!=='chatgpt'||result.supervision==='idle';checks.fiveCards=Object.keys(result.seen).filter(k=>k.startsWith('.team-cards li#')).length===5;}
+                if(id==='preprocessing'){
+                  const list=result.counts['.pre-rows-value span#0']||[],values=list.map(x=>Number(x.value.replaceAll(',','')));
+                  checks.cleanedFinal=values.at(-1)===2084722;
+                  if(motion){checks.rowSequence=values[0]===2099976&&values.includes(2084723)&&values.every((n,i)=>!i||n<=values[i-1]);checks.equationAfterCleaning=(result.seen['.pre-math#0']?.first??-1)>(list.find(x=>x.value==='2,084,722')?.t??Infinity);}
+                }
+                if(id==='dataset'){const values=Object.values(result.counts).map(x=>x.at(-1)?.value);checks.totalAndDailyCounts=['2,099,976','91','5','371,624','322,078','496,641','362,076','547,557'].every(x=>values.includes(x));}
+                if(motion&&id==='dt'){const t=k=>result.seen[k]?.first??Infinity;checks.decisionOrder=t('.dt-cond#0')<t('.dt-cond#1')&&t('.dt-cond#1')<t('.dt-class#0')&&t('.dt-class#0')<t('.dt-question#0');}
+                if(motion&&id==='rf'){
+                  const q=result.series.find(x=>x.question>.1),r=result.series.find(x=>x.result>.1),m=result.series.find(x=>x.meter.length===5&&x.meter.every(o=>o>.95));
+                  checks.resultSequence=!!(q&&r&&m&&m.t<=r.t&&r.t<q.t);
+                  if(v==='arena')checks.captionsNonOverlapping=result.series.every(x=>x.captions.filter(o=>o>.15).length<=1);
+                }
+                await p.screenshot({path:'qa-results/'+key+'-'+String(i+2).padStart(2,'0')+'-'+id+'.png'});
+                row.slides.push({id,checks,...result});
+                console.log('D3_SLIDE '+JSON.stringify({key,id,checks,missing:result.missing,rates:result.rates,hidden:Object.entries(result.seen).filter(([,x])=>x.final<=.95).map(([k,x])=>({k,final:x.final})),counts:Object.fromEntries(Object.entries(result.counts).map(([k,v])=>[k,{first:v[0],last:v.at(-1),changes:v.length}]))}));
+              }
+            }catch(e){row.errors.push(String(e));}
+            finally{await p.close();results.push(row);console.log('D3_CASE '+JSON.stringify({key,opening:row.opening,slides:row.slides.length+1,errors:row.errors,failed:row.slides.flatMap(s=>Object.entries(s.checks).filter(([,x])=>!x).map(([k])=>s.id+':'+k))}));}
+          }
+          for(let i=0;i<cases.length;i+=2)await Promise.all(cases.slice(i,i+2).map(run));
+          await browser.close();await writeFile('qa-results/report.json',JSON.stringify(results,null,2));
+          const failed=results.filter(r=>r.errors.length||!r.opening.pass||r.slides.length!==12||r.slides.some(s=>Object.values(s.checks).some(x=>!x)));
+          console.log('D3_SUMMARY '+JSON.stringify({cases:results.length,completedSlides:results.reduce((n,r)=>n+r.slides.length+(r.opening.after?1:0),0),expected:78,failed:failed.map(r=>r.key)}));
+          if(failed.length)process.exitCode=1;
+          JS
+          node audit.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-d3-motion-evidence
+          path: qa-results/
+          retention-days: 14
