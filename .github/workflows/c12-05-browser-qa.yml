@@ -1,4 +1,4 @@
-name: C13-01 Random Forest Browser QA
+name: C13-02 Random Forest Browser QA
 on:
   push:
     branches: [qa/c12-05-decision-tree]
@@ -15,15 +15,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: 48272855993
+          run-id: 48275047097
           github-token: ${{ github.token }}
           path: qa-artifact
       - name: Extract and verify exact deployment
         run: |
           mkdir -p qa-site/arena-2-preview qa-results
           tar -xf qa-artifact/artifact.tar -C qa-site/arena-2-preview
-          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "c3dfad22538f52b84861c3e244d85900f685544f"
-          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "2c80f76f5d1eb661dc931d974e645d33c8048caf"
+          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "2279ba94cb3b115d36a17cca478207e8e153f198"
+          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "d2b41bd22ed12f87c44aa063abb9ac130c2f57ac"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -80,6 +80,9 @@ jobs:
               result.checks.result=l.result.includes('BENIGN')&&l.result.includes('3 of 5 votes');
               result.checks.disclaimer=l.note.includes('not actual X-IDS predictions');
               result.checks.handoff=l.question.includes('What if the next tree could learn from previous mistakes?')&&l.questionVisible;
+              const copy=await page.locator('.slide[data-active="true"] '+(v==='arena'?'.rf-rail':'.rf-explainer')).innerText();
+              result.checks.conciseCopy=['Bootstrap Sampling','Resample rows with replacement.','Random Feature Selection','Random feature subset per split.','Majority Voting','Most votes win here','Advantages','Limitations','Role in X-IDS'].every(t=>copy.includes(t))&&!copy.includes("Why It's More Stable")&&!copy.includes('Ask many trees, then combine their answers');
+              result.copy=copy;
               await page.screenshot({path:'qa-results/'+key+'-final.png'});
             }catch(e){result.errors.push(String(e));result.actualSlide=await page.locator('.frame').getAttribute('data-slide').catch(()=>null);await page.screenshot({path:'qa-results/'+key+'-failure.png'}).catch(()=>{});}
             finally{await page.close();results.push(result);console.log('C13_RESULT '+JSON.stringify(result));}
@@ -97,6 +100,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: c13-01-browser-results
+          name: c13-02-browser-results
           path: qa-results/
           retention-days: 14
