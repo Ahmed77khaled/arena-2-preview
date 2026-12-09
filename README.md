@@ -134,3 +134,5 @@ S13 user-requested static explanation removal + D1-F02 mobile S10 readability: C
 User visual revision: remove shared top-left X-IDS / RESEARCH SYSTEMS wordmark, recenter S13 forest and votes, enlarge comparison cards. ChatGPT `e431247`, Arena `8f31c7d`. Opening identity retained.
 
 Retry after updating historical opening test to approved global wordmark removal: ChatGPT `2d16802`, Arena `d11fbd6`. No source design change from previous trigger.
+
+D2 documentation-based correction — roster, flow definition, enhanced dataset, feature preparation and neutral cleaned-data outcome. ChatGPT `ef7e58a`, Arena `b12f6aa`. Notebook-dependent implementation verification deferred.
