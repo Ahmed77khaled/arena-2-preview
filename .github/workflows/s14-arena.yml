@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Ahmed77khaled/arena-2
-          ref: b7a68d087988cd500cf1492059cffdc31f5e290f
+          ref: aed5415a5102ebc6fe0a3fb209ef1ef725945e42
           path: source
           persist-credentials: false
       - uses: actions/setup-node@v4
