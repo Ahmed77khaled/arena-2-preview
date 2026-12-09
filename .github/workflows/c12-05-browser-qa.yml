@@ -1,4 +1,4 @@
-name: S13 copy removal and D1-F02 chart QA
+name: Deck wordmark and S13 recenter QA
 on:
   push:
     branches: [qa/c12-05-decision-tree]
@@ -15,15 +15,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: 48285392490
+          run-id: 48288109768
           github-token: ${{ github.token }}
           path: qa-artifact
       - name: Extract and verify exact deployment
         run: |
           mkdir -p qa-site/arena-2-preview qa-results
           tar -xf qa-artifact/artifact.tar -C qa-site/arena-2-preview
-          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "8ee2ab201f1385155ce4c759deea332a16641383"
-          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "9a2dfd073c0ed88ed05d08453f9d11e0a2efcb6e"
+          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "2d168021289eb4ecc45bb39ceb2853fd14fd452b"
+          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "d11fbd6729accbe895f197c22825c0b2e63740bc"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -49,6 +49,7 @@ jobs:
               await page.locator('.frame').waitFor({state:'attached'});
               await page.keyboard.press('Space');
               await page.waitForFunction(()=>document.querySelector('.frame')?.dataset.openingState==='complete',null,{timeout:20000});
+              result.brandChecks=[{id:'opening',count:await page.locator('header .brand').count()}];
               for(const id of ids){
                 result.navigationTarget=id;
                 await page.waitForTimeout(180);
@@ -56,6 +57,7 @@ jobs:
                 await page.waitForFunction(id=>document.querySelector('.frame')?.dataset.slide===id,id,{timeout:18000});
                 if(motion)await page.waitForFunction(()=>document.querySelector('.frame')?.dataset.motion==='focus',null,{timeout:10000});
                 if(v==='chatgpt'&&id==='team')await page.waitForFunction(()=>document.querySelector('.frame')?.dataset.supervision==='idle',null,{timeout:18000});
+                result.brandChecks.push({id,count:await page.locator('header .brand').count()});
                 if(id==='imbalance'){
                   if(motion)await page.waitForFunction(()=>+getComputedStyle(document.querySelector('.slide[data-active="true"] .im-cnote')).opacity>.99,null,{timeout:15000});
                   await page.waitForTimeout(250);
@@ -71,6 +73,7 @@ jobs:
                   await page.screenshot({path:'qa-results/'+key+'-s10.png'});
                 }
               }
+              result.checks.wordmarkRemoved=result.brandChecks.length===13&&result.brandChecks.every(x=>x.count===0);
               if(motion){
                 result.motion=await page.evaluate(async v=>{
                   const s=document.querySelector('.slide[data-active="true"]');
@@ -109,9 +112,10 @@ jobs:
                   const leaves=[...t.querySelectorAll('.rf-leaf')], boxes=leaves.map(rect), centers=boxes.map(b=>(b.left+b.right)/2), card=rect(votes[i]), left=Math.min(...boxes.map(b=>b.left)),right=Math.max(...boxes.map(b=>b.right)),bottom=Math.max(...boxes.map(b=>b.bottom));
                   return {leaves:leaves.length,span:(Math.max(...centers)-Math.min(...centers))/scale,left,right,bottom,voteTop:card.top,alignment:Math.abs((left+right-card.left-card.right)/2)/scale};
                 });
-                return {trees:data,votes:votes.map(e=>e.dataset.label),visibleVotes:votes.every(e=>+getComputedStyle(e).opacity>.98),result:tally.textContent.trim(),question:q.textContent.trim(),note:note.textContent.trim(),questionVisible:+getComputedStyle(q).opacity>.98,scale};
+                return {frameCenter:(f.getBoundingClientRect().left+f.getBoundingClientRect().right)/2,trees:data,votes:votes.map(e=>e.dataset.label),visibleVotes:votes.every(e=>+getComputedStyle(e).opacity>.98),result:tally.textContent.trim(),question:q.textContent.trim(),note:note.textContent.trim(),questionVisible:+getComputedStyle(q).opacity>.98,scale};
               },v);
               const l=result.layout;
+              result.checks.forestCentered=Math.abs((l.trees[0].left+l.trees.at(-1).right)/2-l.frameCenter)/l.scale<4;
               result.checks.fiveTrees=l.trees.length===5&&l.trees.every(t=>t.leaves===4);
               result.checks.enlarged=l.trees.every(t=>Math.abs(t.span-(v==='arena'?128:140))<2);
               result.checks.separated=l.trees.every((t,i)=>i===0||t.left>l.trees[i-1].right);
@@ -134,6 +138,8 @@ jobs:
                 return {boxes,pairs,overflow,scale,visible:[a,b].every(e=>+getComputedStyle(e).opacity>.98)};
               },v);
               const b=result.comparison, z=b.boxes;
+              result.checks.comparisonWider=z.advantages.width/b.scale>=220;
+              result.checks.tallyCentered=Math.abs((z.tally.left+z.tally.right)/2-l.frameCenter)/l.scale<5;
               result.checks.comparisonAlignment=b.visible&&Math.abs(z.advantages.width-z.limitations.width)<1&&Math.abs(z.advantages.top-z.limitations.top)<1&&z.advantages.right<Math.min(...l.trees.map(t=>t.left))&&z.limitations.left>Math.max(...l.trees.map(t=>t.right));
               result.checks.comparisonClearance=b.pairs.length===0;
               result.checks.comparisonTextFits=b.overflow.every(o=>o.x<=1&&o.y<=1);
@@ -171,6 +177,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: s13-copy-d1-f02-results
+          name: wordmark-s13-recenter-results
           path: qa-results/
           retention-days: 14
