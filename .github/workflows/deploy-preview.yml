@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -14,109 +15,125 @@ concurrency:
   group: preview-pages
   cancel-in-progress: false
 
+# D-47: only ChatGPT is actively developed. Preserve previous published
+# inactive variants byte-for-byte; never rebuild them as a fallback.
+env:
+  ACTIVE_SHA: 7e1f8ca3f379e6b4cb2f356dff7b7e4dab496ed1
+  BASELINE_ARTIFACT: '16328368424'
+  BASELINE_DIGEST: 44c465c5efb1e07136ba1eeb9cb548f32c148dee8e628db6f7a1905574af90ad
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout ChatGPT version
+      - name: Checkout exact verified ChatGPT commit
         uses: actions/checkout@v4
         with:
           repository: Ahmed77khaled/arena-2
-          ref: chatgpt/phase-08-decision-tree-polish
+          ref: 7e1f8ca3f379e6b4cb2f356dff7b7e4dab496ed1
           path: chatgpt-source
-          persist-credentials: false
-      - name: Checkout Arena version
-        uses: actions/checkout@v4
-        with:
-          repository: Ahmed77khaled/arena-2
-          ref: arena/slide13-review
-          path: arena-source
-          persist-credentials: false
-      - name: Checkout Instinct version
-        uses: actions/checkout@v4
-        with:
-          repository: Ahmed77khaled/arena-2
-          ref: instinct
-          path: instinct-source
-          persist-credentials: false
-      - name: Checkout readability pilot
-        uses: actions/checkout@v4
-        with:
-          repository: Ahmed77khaled/arena-2
-          ref: chatgpt/readability-review
-          path: readability-source
-          persist-credentials: false
-      - name: Checkout Arena refined version
-        uses: actions/checkout@v4
-        with:
-          repository: Ahmed77khaled/arena-2
-          ref: arena/readability-review
-          path: arena-refined-source
           persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: |
-            chatgpt-source/package-lock.json
-            arena-source/package-lock.json
-            instinct-source/package-lock.json
-            readability-source/package-lock.json
-            arena-refined-source/package-lock.json
-      - name: Build ChatGPT
+          cache-dependency-path: chatgpt-source/package-lock.json
+      - name: Build and test ChatGPT only
         working-directory: chatgpt-source
+        shell: bash
         run: |
+          test "$(git rev-parse HEAD)" = "$ACTIVE_SHA"
           npm ci
           npm run build
-          node --test qa/test08.cjs qa/test09.cjs qa/testTouch.cjs qa/testStructure.cjs qa/testOpeningGate.cjs qa/testModelLayout.cjs
-      - name: Build Arena
-        working-directory: arena-source
+          node --test qa/test08.cjs qa/test09.cjs qa/testTouch.cjs qa/testStructure.cjs qa/testOpeningGate.cjs qa/testModelLayout.cjs | tee "$RUNNER_TEMP/chatgpt-regression.log"
+          grep -qx '# pass 70' "$RUNNER_TEMP/chatgpt-regression.log"
+          grep -qx '# fail 0' "$RUNNER_TEMP/chatgpt-regression.log"
+      - name: Download last verified Pages archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
-          npm ci
-          npm run build
-          node --test qa/test08.cjs qa/test09.cjs qa/testTouch.cjs
-      - name: Build Instinct
-        working-directory: instinct-source
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$BASELINE_ARTIFACT/zip" > "$RUNNER_TEMP/previous-pages.zip"
+          echo "$BASELINE_DIGEST  $RUNNER_TEMP/previous-pages.zip" | sha256sum --check
+      - name: Assemble new ChatGPT root and verify frozen files
+        shell: bash
         run: |
-          npm ci
-          npm run build
-          node --test qa/test08.cjs qa/test09.cjs qa/testTouch.cjs
-      - name: Build readability pilot
-        working-directory: readability-source
-        run: |
-          npm ci
-          npm run build
-          node --test qa/test08.cjs qa/test09.cjs qa/testTouch.cjs qa/testStructure.cjs
-      - name: Build Arena refined
-        working-directory: arena-refined-source
-        run: |
-          npm ci
-          npm run build
-          node --test qa/test02.cjs qa/test08.cjs qa/test09.cjs qa/testTouch.cjs qa/testOpeningGate.cjs qa/testStructure.cjs qa/testModelLayout.cjs qa/test14.cjs
-      - name: Assemble independent preview paths
-        run: |
-          mkdir -p site
+          mkdir site
           cp -a chatgpt-source/dist/. site/
-          mkdir -p site/arena site/instinct site/readability site/arena-refined
-          cp -a arena-source/dist/. site/arena/
-          cp -a instinct-source/dist/. site/instinct/
-          cp -a readability-source/dist/. site/readability/
-          cp -a arena-refined-source/dist/. site/arena-refined/
-          git -C chatgpt-source rev-parse HEAD > site/source-commit.txt
-          git -C arena-source rev-parse HEAD > site/arena/source-commit.txt
-          git -C instinct-source rev-parse HEAD > site/instinct/source-commit.txt
-          git -C readability-source rev-parse HEAD > site/readability/source-commit.txt
-          git -C arena-refined-source rev-parse HEAD > site/arena-refined/source-commit.txt
+          printf '%s\n' "$ACTIVE_SHA" > site/source-commit.txt
           touch site/.nojekyll
-          test -f site/index.html
-          test -f site/arena/index.html
-          test -f site/instinct/index.html
-          test -f site/readability/index.html
-          test -f site/arena-refined/index.html
+          python3 - <<'PY'
+          import hashlib, io, os, pathlib, re, tarfile, zipfile
+
+          site = pathlib.Path('site')
+          frozen = {
+              'arena': ('85fba0a9ca2815d3487b6dadaf8cfd8a03289fbb', 4),
+              'instinct': ('a3a2d8bafd712da1fb2d7804fed87ec78c4b4400', 4),
+              'readability': ('c42afa802610e2231268c9d589b2d641af17b665', 4),
+              'arena-refined': ('11ffeb515b207154a11bbc0770ce4f26fc38e267', 9),
+          }
+          def digest(data):
+              return hashlib.sha256(data).hexdigest()
+          before = {}
+          all_files = set()
+          counts = dict.fromkeys(frozen, 0)
+          archive = pathlib.Path(os.environ['RUNNER_TEMP']) / 'previous-pages.zip'
+          with zipfile.ZipFile(archive) as z:
+              assert z.namelist() == ['artifact.tar'] and z.testzip() is None
+              with tarfile.open(fileobj=io.BytesIO(z.read('artifact.tar'))) as t:
+                  for m in t:
+                      p = pathlib.PurePosixPath(m.name)
+                      assert not p.is_absolute() and '..' not in p.parts, m.name
+                      if m.isdir():
+                          continue
+                      assert m.isreg() and p.parts, m.name
+                      name = p.as_posix()
+                      assert name not in all_files, name
+                      all_files.add(name)
+                      data = t.extractfile(m).read()
+                      if name == 'source-commit.txt':
+                          assert data.decode().strip() == 'fb0f51bcc912f77a03a976edcae85ec4720312e9'
+                      if p.parts[0] in frozen:
+                          root = p.parts[0]
+                          counts[root] += 1
+                          assert not (site / root).is_symlink()
+                          if name == root + '/source-commit.txt':
+                              assert data.decode().strip() == frozen[root][0]
+                          dest = site / name
+                          assert not dest.exists() and not dest.is_symlink(), name
+                          dest.parent.mkdir(parents=True, exist_ok=True)
+                          dest.write_bytes(data)
+                          before[name] = digest(data)
+          assert len(all_files) == 31 and len(before) == 21
+          assert counts == {k: v[1] for k, v in frozen.items()}
+          assert 'source-commit.txt' in all_files
+          after = {}
+          for root, (sha, count) in frozen.items():
+              assert (site / root / 'source-commit.txt').read_text().strip() == sha
+              assert (site / root / 'index.html').is_file()
+              for p in (site / root).rglob('*'):
+                  assert not p.is_symlink()
+                  if p.is_file():
+                      after[p.relative_to(site).as_posix()] = digest(p.read_bytes())
+          assert before == after, 'Frozen variant inventory or bytes changed'
+          assert (site / 'source-commit.txt').read_text().strip() == os.environ['ACTIVE_SHA']
+          assert (site / '.nojekyll').is_file()
+          html = (site / 'index.html').read_text()
+          assets = re.findall(r'(?:src|href)="\./(assets/[^"]+)"', html)
+          assert any(a.endswith('.js') for a in assets) and any(a.endswith('.css') for a in assets)
+          for asset in assets:
+              assert (site / asset).is_file(), asset
+          for p in site.rglob('*'):
+              assert not p.is_symlink(), p
+          print('Frozen variants unchanged: 21/21 files, SHA256 and paths verified')
+          for root, (sha, count) in frozen.items():
+              print(f'{root}: {sha} ({count} files)')
+          print('ChatGPT root:', os.environ['ACTIVE_SHA'])
+          PY
       - name: Configure Pages
         uses: actions/configure-pages@v5
-      - name: Upload all preview builds
+      - name: Upload verified combined site
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./site
@@ -128,6 +145,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Publish previews
+      - name: Publish verified preview
         id: deployment
         uses: actions/deploy-pages@v4
