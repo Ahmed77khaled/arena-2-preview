@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Ahmed77khaled/arena-2
-          ref: f2a09985fa02e4ec4808cf1e19804eb51da8cea3
+          ref: fb0f51bcc912f77a03a976edcae85ec4720312e9
           path: source
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -24,7 +24,7 @@ jobs:
       - name: Build exact S14 source
         working-directory: source
         run: |
-          test "$(git rev-parse HEAD)" = f2a09985fa02e4ec4808cf1e19804eb51da8cea3
+          test "$(git rev-parse HEAD)" = fb0f51bcc912f77a03a976edcae85ec4720312e9
           npm ci
           npm run build
           node --test qa/test08.cjs qa/test09.cjs qa/testTouch.cjs qa/testStructure.cjs qa/testOpeningGate.cjs qa/testModelLayout.cjs
