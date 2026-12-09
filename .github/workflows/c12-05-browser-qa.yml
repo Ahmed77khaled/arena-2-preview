@@ -15,15 +15,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: 48266402463
+          run-id: 48271440912
           github-token: ${{ github.token }}
           path: qa-artifact
       - name: Extract and verify exact deployment
         run: |
           mkdir -p qa-site/arena-2-preview qa-results
           tar -xf qa-artifact/artifact.tar -C qa-site/arena-2-preview
-          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "c09ac186552c93931eb0dfda7b8c61d1cb0a00a4"
-          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "b789fa20fc30ae5aae19ce00c1c432d635c79bf9"
+          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "598bab6afc48bb6e7363e0c0010db0fe1f5d4759"
+          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "279cc3842bb47b819bd3cd9becd0203fba5cd884"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -103,7 +103,10 @@ jobs:
             }catch(e){result.errors.push(String(e));result.actualSlide=await page.locator('.frame').getAttribute('data-slide').catch(()=>null);await page.screenshot({path:'qa-results/'+key+'-failure.png'}).catch(()=>{});}
             finally{await page.close();results.push(result);console.log('C12_RESULT '+JSON.stringify(result));}
           }
-          const cases=[['arena',1440,810,'projector',true]];
+          const cases=[];
+          for(const v of ['chatgpt','arena']){
+            cases.push([v,1440,810,'projector',true],[v,1440,810,'projector',false],[v,1280,720,'cinematic',false],[v,844,390,'projector',false]);
+          }
           for(let i=0;i<cases.length;i+=2)await Promise.all(cases.slice(i,i+2).map(c=>run(...c)));
           await browser.close();await writeFile('qa-results/report.json',JSON.stringify(results,null,2));
           const failed=results.filter(r=>r.errors.length||Object.values(r.checks).some(x=>x!==true));
