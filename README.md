@@ -132,3 +132,5 @@ D1-F01 — mobile landscape S11 summary clearance and held-out route registratio
 S13 user-requested static explanation removal + D1-F02 mobile S10 readability: ChatGPT `8ee2ab2`, Arena `9a2dfd0`. Retain comparison cards, vote animation, question and chart data.
 
 User visual revision: remove shared top-left X-IDS / RESEARCH SYSTEMS wordmark, recenter S13 forest and votes, enlarge comparison cards. ChatGPT `e431247`, Arena `8f31c7d`. Opening identity retained.
+
+Retry after updating historical opening test to approved global wordmark removal: ChatGPT `2d16802`, Arena `d11fbd6`. No source design change from previous trigger.
