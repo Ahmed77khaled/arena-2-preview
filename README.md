@@ -104,3 +104,5 @@ Approved redesign Phase A: ChatGPT `36411b7`, Arena Refined `6d94112`. S06 nine-
 Approved Phase B: ChatGPT `fabcd1a`, Arena Refined `8c79c2f`. S09 distinct X/excluded/y cards, original nine-group donut, class node in target card. S11 explicit prepare/split, train models, evaluate stages and independent test branch; original data retained. Other slides unchanged.
 
 Approved Phase B micro-polish: ChatGPT `d2bc413`, Arena Refined `d08efb9`. S05/S06 build 11.1% longer, same handoff; S04 attack count centered and slightly enlarged; S09 mobile footer clearance corrected. No changes to S12–24.
+
+C12-02 — enlarged Decision Tree nodes and structural labels: ChatGPT `0befd47`, Arena Refined `7825854`. C12-01 geometry, route and timing preserved. Existing CI runs qa/testModelLayout.cjs in both current variants.
