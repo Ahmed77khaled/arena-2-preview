@@ -1,0 +1,42 @@
+name: D48 visual polish independent QA
+on:
+  push:
+    branches: [qa/d48-visual-polish]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Ahmed77khaled/arena-2
+          ref: ee323e11e26c862585f427cff639b6c5228de68e
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and static regression
+        working-directory: source
+        run: |
+          test "$(git rev-parse HEAD)" = ee323e11e26c862585f427cff639b6c5228de68e
+          npm ci
+          npm run build
+          node --test qa/test08.cjs qa/test09.cjs qa/testTouch.cjs qa/testStructure.cjs qa/testOpeningGate.cjs qa/testModelLayout.cjs
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Measure changed slides
+        run: |
+          mkdir -p qa-results
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory source/dist >/tmp/d48-server.log 2>&1 &
+          node qa/d48.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: d48-visual-qa
+          path: qa-results/
