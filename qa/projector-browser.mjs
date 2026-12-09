@@ -77,6 +77,23 @@ async function staticCase(v,w,h,mode){
     });
     console.log('REVIEW',JSON.stringify({variant:v,w,h,mode,slide:ids[i],...info.review}));
    }
+   if(i===8||i===10){
+    info.analytical=await page.evaluate(()=>{
+      const f=document.querySelector('.frame'),a=document.querySelector('.slide[data-active="true"]'),rect=e=>e.getBoundingClientRect();
+      const contains=(outer,inner,tol=3)=>inner.left>=outer.left-tol&&inner.right<=outer.right+tol&&inner.top>=outer.top-tol&&inner.bottom<=outer.bottom+tol;
+      const overlap=(a,b)=>a.left<b.right-2&&a.right>b.left+2&&a.top<b.bottom-2&&a.bottom>b.top+2;
+      const node=rect(f.querySelector('.ffnode-pos'));
+      if(f.dataset.slide==='features'){
+        const panels=[...a.querySelectorAll('.fx-panel')],target=rect(a.querySelector('.fx-panel-target'));
+        const segments=[...a.querySelectorAll('.fx-seg')],legend=[...a.querySelectorAll('.fx-gpos')];
+        const chart=rect(a.querySelector('.fx-center')),policy=rect(a.querySelector('.fx-policy'));
+        return {panels:panels.length,targetNodeContained:contains(target,node),noNodeOnChart:!overlap(chart,node),noOldTargetPath:+getComputedStyle(f.querySelector('.ffpath')).opacity===0,segments:segments.length,groupSum:legend.reduce((n,e)=>n+Number(e.querySelector('b').textContent),0),excluded:a.querySelectorAll('.fx-panel-excluded li').length,policyClear:policy.bottom<=rect(a.querySelector('.deck-bar')).top+2,panelTextFits:panels.every(e=>e.scrollHeight<=e.clientHeight+3&&e.scrollWidth<=e.clientWidth+3)};
+      }
+      const boxes=[...a.querySelectorAll('.ml-b-box')], models=[...a.querySelectorAll('.ml-b-model')];
+      return {stages:a.querySelectorAll('.ml-stage-heading').length,models:models.length,boxes:boxes.length,dataNodeContained:contains(rect(a.querySelector('.ml-b-dataset')),node),testWires:a.querySelectorAll('.ml-b-wire[data-kind="test"]').length,trainWires:a.querySelectorAll('.ml-b-wire[data-kind="train"]').length,allWiresVisible:[...a.querySelectorAll('.ml-b-wire')].every(e=>+getComputedStyle(e).opacity>.99),counts:[...a.querySelectorAll('.ml-b-dataset>strong,.ml-b-split>strong')].map(e=>e.textContent),boxesDisjoint:boxes.every((e,i)=>boxes.slice(i+1).every(o=>!overlap(rect(e),rect(o)))),boxTextFits:boxes.every(e=>e.scrollHeight<=e.clientHeight+3&&e.scrollWidth<=e.clientWidth+3)};
+    });
+    console.log('ANALYTICAL',JSON.stringify({variant:v,w,h,mode,slide:ids[i],...info.analytical}));
+   }
    result.slides.push({id:await state(page),...info});
    await page.screenshot({path:out+'/'+v+'-'+w+'-'+mode+'-'+String(i+1).padStart(2,'0')+'.png'});
   }
@@ -198,7 +215,19 @@ async function motionCase(v){
   result.sameSlideDuringCounter=await state(page)==='preprocessing';
   result.cleanedRows=await row.innerText();
   await page.screenshot({path:out+'/'+v+'-motion-preprocessing.png'});
-  for(const id of ids.slice(8))await step(page,v,id);
+  await step(page,v,'features');
+  await page.waitForFunction(()=>[...document.querySelectorAll('.fx-gpos b')].reduce((n,e)=>n+Number(e.textContent),0)===84,null,{timeout:12000});
+  await page.waitForTimeout(1000);
+  await page.screenshot({path:out+'/'+v+'-features-complete.png'});
+  await step(page,v,'imbalance');
+  await page.waitForTimeout(1600);
+  result.imbalanceAnchor=await page.evaluate(()=>{const m=new DOMMatrix(getComputedStyle(document.querySelector('.ffnode-pos')).transform);return [Math.round(m.m41),Math.round(m.m42)];});
+  await step(page,v,'ml');
+  await page.waitForFunction(()=>[...document.querySelectorAll('.ml-b-wire')].every(e=>+getComputedStyle(e).opacity>.99),null,{timeout:12000});
+  await page.waitForTimeout(1000);
+  result.mlCounts=await page.locator('.ml-b-dataset>strong,.ml-b-split>strong').allTextContents();
+  await page.screenshot({path:out+'/'+v+'-ml-complete.png'});
+  for(const id of ids.slice(11))await step(page,v,id);
   await page.waitForTimeout(6500);await page.screenshot({path:out+'/'+v+'-motion-rf.png'});
  }catch(e){result.errors.push(String(e));}finally{await page.close();}
  runtime.push(result);console.log('MOTION',JSON.stringify({...result,samples:undefined}));
@@ -215,4 +244,6 @@ try{
 const errors=cases.flatMap(c=>c.errors).concat(runtime.flatMap(c=>c.errors));
 const geometryFlags=cases.reduce((n,c)=>n+c.slides.reduce((m,s)=>m+s.issues.length,0),0);
 console.log('SUMMARY',JSON.stringify({cases:cases.length,slides:cases.reduce((n,c)=>n+c.slides.length,0),geometryFlags,errors:errors.length}));
-if(errors.length||cases.some(c=>c.slides.length!==13||!c.toggle?.sameSlide||!c.toggle?.restored||!c.back)||runtime.some(c=>c.morphAttribute!=='true'||!c.reverseMorph||!c.morphScope||!c.morph?.legacyHidden||!(c.morph.durationMs>=1400&&c.morph.durationMs<=2400)||c.morph.nodeTravel<30||c.architecture?.cards!==9||c.architecture?.lanes!==3||c.architecture?.arrows!==8||c.architecture?.wires!==8||!c.architecture?.hiddenHandoff||!c.architecture?.textFits||!c.connectorOrder||!c.connectorComplete||!c.scanForward||c.scanForward.rate!==.75||c.scanForward.iterations!==1||c.scanForward.forward<.95||c.scanForward.reverse>.05||!c.scanReverse||c.scanReverse.reverse<.95||c.scanReverse.forward>.05||!c.scanFinished||c.scanFinished.opacity>.01||c.scanFinished.complete<.99||!c.scanStaysHidden||c.problemPacketRate!==.75||!c.problemCounters?.some(s=>s.includes('75.3'))||!c.problemCounters?.some(s=>s.includes('26'))||!c.openingStillPlaying||c.modeDuringOpening!=='cinematic'||!c.sameSlideDuringCounter||!c.cleanedRows?.includes('2,084,722')||!c.monotonic||!c.equationAfterFinal||!c.tagAfterFinal||!(c.countdownMs>=1500&&c.countdownMs<=2200)||!(c.intermediateHoldMs>=450&&c.intermediateHoldMs<=1000)))process.exitCode=1;
+const analyticalFlags=cases.flatMap(c=>c.slides.filter(s=>s.analytical).filter(s=>{const a=s.analytical;return s.id==='features'?a.panels!==3||!a.targetNodeContained||!a.noNodeOnChart||!a.noOldTargetPath||a.segments!==9||a.groupSum!==84||a.excluded!==6||!a.policyClear||!a.panelTextFits:a.stages!==3||a.models!==3||!a.dataNodeContained||!a.boxesDisjoint||!a.boxTextFits||!a.allWiresVisible||a.counts.join('|')!=='2,084,722|1,667,777|416,945';}));
+console.log('ANALYTICAL_FLAGS',JSON.stringify(analyticalFlags));
+if(analyticalFlags.length||errors.length||cases.some(c=>c.slides.length!==13||!c.toggle?.sameSlide||!c.toggle?.restored||!c.back)||runtime.some(c=>c.imbalanceAnchor?.join(',')!=='-131,-331'||c.mlCounts?.join('|')!=='2,084,722|1,667,777|416,945'||c.morphAttribute!=='true'||!c.reverseMorph||!c.morphScope||!c.morph?.legacyHidden||!(c.morph.durationMs>=1400&&c.morph.durationMs<=2400)||c.morph.nodeTravel<30||c.architecture?.cards!==9||c.architecture?.lanes!==3||c.architecture?.arrows!==8||c.architecture?.wires!==8||!c.architecture?.hiddenHandoff||!c.architecture?.textFits||!c.connectorOrder||!c.connectorComplete||!c.scanForward||c.scanForward.rate!==.75||c.scanForward.iterations!==1||c.scanForward.forward<.95||c.scanForward.reverse>.05||!c.scanReverse||c.scanReverse.reverse<.95||c.scanReverse.forward>.05||!c.scanFinished||c.scanFinished.opacity>.01||c.scanFinished.complete<.99||!c.scanStaysHidden||c.problemPacketRate!==.75||!c.problemCounters?.some(s=>s.includes('75.3'))||!c.problemCounters?.some(s=>s.includes('26'))||!c.openingStillPlaying||c.modeDuringOpening!=='cinematic'||!c.sameSlideDuringCounter||!c.cleanedRows?.includes('2,084,722')||!c.monotonic||!c.equationAfterFinal||!c.tagAfterFinal||!(c.countdownMs>=1500&&c.countdownMs<=2200)||!(c.intermediateHoldMs>=450&&c.intermediateHoldMs<=1000)))process.exitCode=1;
