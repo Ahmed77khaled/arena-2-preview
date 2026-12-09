@@ -108,3 +108,5 @@ Approved Phase B micro-polish: ChatGPT `d2bc413`, Arena Refined `d08efb9`. S05/S
 C12-02 — enlarged Decision Tree nodes and structural labels: ChatGPT `0befd47`, Arena Refined `7825854`. C12-01 geometry, route and timing preserved. Existing CI runs qa/testModelLayout.cjs in both current variants.
 
 C12-03 — separate Decision Tree Advantages (left) and Limitations (right) into matched-width columns: ChatGPT `60c9a35`, Arena Refined `a01d574`. Original copy and diagram timing preserved. Existing CI runs the updated model-layout tests.
+
+C12-04 — user feedback: centred tree, lowered comparison panels, two-line Decision Nodes label, removed definition and baseline-role paragraphs. ChatGPT `c09ac18`, Arena Refined `b789fa2`. Preserved node radii and logical timings.
