@@ -32,24 +32,27 @@ for(const [name,width,height,mode,reduced] of [
    await active.waitFor();
    if(reduced==='no-preference'){
       row.timeline=await page.evaluate(async()=>{
-        const selectors=['.xgb-training','.xgb-initial','.xgb-tree-card:nth-of-type(2)'];
-        const nodes=[document.querySelector('.xgb-training'),document.querySelector('.xgb-initial'),...document.querySelectorAll('.xgb-tree-card'),document.querySelector('.xgb-result'),document.querySelector('.xgb-role')];
+        const nodes=[document.querySelector('.xgb-training'),...document.querySelectorAll('.xgb-training-viz .xgb-stage'),document.querySelector('.xgb-flow-label'),document.querySelector('.xgb-initial'),...document.querySelectorAll('.xgb-score-point'),document.querySelector('.xgb-result'),document.querySelector('.xgb-role')];
+        const points=[...document.querySelectorAll('.xgb-score-point')]; const marker=document.querySelector('.xgb-score-marker'); const aligned=points.map(()=>null);
         const first=nodes.map(()=>null);const start=performance.now();
-        await new Promise(resolve=>{const tick=()=>{const t=performance.now()-start;nodes.forEach((n,i)=>{if(first[i]===null&&Number(getComputedStyle(n).opacity)>.9)first[i]=Math.round(t)});if(t<6500)requestAnimationFrame(tick);else resolve()};tick()});
-        return first;
+        await new Promise(resolve=>{const tick=()=>{const t=performance.now()-start;nodes.forEach((n,i)=>{if(first[i]===null&&Number(getComputedStyle(n).opacity)>.9)first[i]=Math.round(t)});points.forEach((p,i)=>{if(aligned[i]===null&&Number(getComputedStyle(p).opacity)>.9){const a=p.getBoundingClientRect(),b=marker.getBoundingClientRect();aligned[i]=Math.abs((a.left+a.width/2)-(b.left+b.width/2));}});if(t<8000)requestAnimationFrame(tick);else resolve()};tick()});
+        return {first,aligned};
       });
-      assert.ok(row.timeline.every(t=>t!==null),'staged content never settles');
-      assert.ok(row.timeline.every((t,i)=>i===0||t>=row.timeline[i-1]),'stage order');
+      assert.ok(row.timeline.first.every(t=>t!==null),'staged content never settles');
+      assert.ok(row.timeline.first.every((t,i)=>i===0||t>=row.timeline.first[i-1]),'stage order');
+      assert.ok(row.timeline.aligned.every(x=>x!==null&&x<4),'score marker not aligned '+JSON.stringify(row.timeline.aligned));
    }else await page.waitForTimeout(150);
    row.geometry=await active.evaluate(canvas=>{
      const frame=canvas.closest('.frame').getBoundingClientRect();
      const footer=canvas.querySelector('.deck-bar').getBoundingClientRect();
-     const selectors=['.deck-title','.xgb-training','.xgb-flow-label','.xgb-flow','.xgb-disclaimer','.xgb-comparisons','.xgb-role'];
+     const selectors=['.deck-title','.xgb-training','.xgb-training-viz','.xgb-flow-label','.xgb-flow','.xgb-disclaimer','.xgb-comparisons','.xgb-role'];
      const rects=selectors.map(s=>{const el=canvas.querySelector(s),r=el.getBoundingClientRect();return {s,x:r.x,y:r.y,right:r.right,bottom:r.bottom,opacity:Number(getComputedStyle(el).opacity)}});
-     const overflows=[...canvas.querySelectorAll('.xgb-card,.xgb-comparison,.xgb-role,.xgb-training')].filter(e=>e.scrollWidth>e.clientWidth+2||e.scrollHeight>e.clientHeight+2).map(e=>e.className);
-     return {rects,footerGap:footer.top-rects.at(-1).bottom,contained:rects.every(r=>r.x>=frame.x-1&&r.right<=frame.right+1&&r.y>=frame.y&&r.bottom<=footer.top+1),verticalGaps:rects.slice(1).map((r,i)=>r.y-rects[i].bottom),overflows,allVisible:[...canvas.querySelectorAll('.xgb-stage')].every(e=>Number(getComputedStyle(e).opacity)>.95),className:canvas.querySelector('.xgb-class').textContent,footer:canvas.querySelector('time').textContent,nextDisabled:canvas.querySelector('button[aria-label="Next slide"]').disabled};
+     const overflows=[...canvas.querySelectorAll('.xgb-result,.xgb-comparison,.xgb-role,.xgb-training,.xgb-flow-label')].filter(e=>e.scrollWidth>e.clientWidth+2||e.scrollHeight>e.clientHeight+2).map(e=>e.className);
+     const marker=canvas.querySelector('.xgb-score-marker').getBoundingClientRect(), end=canvas.querySelector('.xgb-score-point:last-of-type').getBoundingClientRect();
+     return {markerFinalError:Math.abs(marker.left+marker.width/2-end.left-end.width/2),rects,footerGap:footer.top-rects.at(-1).bottom,contained:rects.every(r=>r.x>=frame.x-1&&r.right<=frame.right+1&&r.y>=frame.y&&r.bottom<=footer.top+1),verticalGaps:rects.slice(1).map((r,i)=>r.y-rects[i].bottom),overflows,allVisible:[...canvas.querySelectorAll('.xgb-stage')].every(e=>Number(getComputedStyle(e).opacity)>.95),className:canvas.querySelector('.xgb-class').textContent,footer:canvas.querySelector('time').textContent,nextDisabled:canvas.querySelector('button[aria-label="Next slide"]').disabled};
    });
    await page.screenshot({path:'qa-results/'+name+'.png'});
+   assert.ok(row.geometry.markerFinalError<2,'final marker alignment');
    assert.ok(row.geometry.contained,'content outside frame/footer');
    assert.ok(row.geometry.verticalGaps.every(g=>g>=-1),'vertical overlap '+JSON.stringify(row.geometry.verticalGaps));
    assert.ok(row.geometry.overflows.length===0,'overflow '+row.geometry.overflows);
