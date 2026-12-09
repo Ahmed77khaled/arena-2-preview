@@ -100,3 +100,5 @@ Approved S03 directional soft beam: ChatGPT `192a6a8`, Arena Refined `8e3e1ae`. 
 S05 ↔ S06 morph smoothness: ChatGPT `0d1c7f0`, Arena Refined `111a03a`. Dedicated 1.87-second settling window, no competing layer zoom/surge, staged architecture reveals, scoped animation event handling. Prior scan and other slide changes retained; S14 untouched.
 
 Approved redesign Phase A: ChatGPT `36411b7`, Arena Refined `6d94112`. S06 nine-step numbered pipeline, three layers, semantic objectives handoff without stretched connectors; S08 independent progressive connectors follow destination cards, unchanged row-count timing. S05 layout, S09/S11/S12/S13 and S14 remain untouched in this phase.
+
+Approved Phase B: ChatGPT `fabcd1a`, Arena Refined `8c79c2f`. S09 distinct X/excluded/y cards, original nine-group donut, class node in target card. S11 explicit prepare/split, train models, evaluate stages and independent test branch; original data retained. Other slides unchanged.
