@@ -116,3 +116,5 @@ C12-05 — authorized mobile landscape-only closing question clearance: ChatGPT 
 C13-01 — enlarged five Random Forest canopies within existing vote columns: ChatGPT `c3dfad2`, Arena Refined `2c80f76`. Preserve variant-specific design, illustrative votes, timing and explanatory text; S12 unchanged.
 
 C13-02 — concise Random Forest teaching copy, preserving geometry, votes, timing and handoff: ChatGPT `c6b5ccb`, Arena Refined `da966bb`.
+
+C13-02 corrected: keep concise X-IDS role; ChatGPT `2279ba9`, Arena Refined `d2b41bd`. Original teaching-point test retained.
