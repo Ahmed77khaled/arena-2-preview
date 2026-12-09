@@ -1,0 +1,93 @@
+name: Phase D6 — Independent source and deployment backups
+on:
+  push:
+    branches: [qa/phase-d6-backup-restore]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  restore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: chatgpt
+            sha: ead8fcbf29a599b5f2c1d8f3bad4ed94b41b444f
+            subdir: .
+            tests: qa/test08.cjs qa/test09.cjs qa/testTouch.cjs qa/testStructure.cjs qa/testOpeningGate.cjs qa/testModelLayout.cjs
+          - variant: arena
+            sha: adaf9a016c0552ea03cb32b00705e07dc8e2590e
+            subdir: arena-refined
+            tests: qa/test02.cjs qa/test08.cjs qa/test09.cjs qa/testTouch.cjs qa/testOpeningGate.cjs qa/testStructure.cjs qa/testModelLayout.cjs
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Ahmed77khaled/arena-2
+          ref: ${{ matrix.sha }}
+          path: source
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: 48295787990
+          github-token: ${{ github.token }}
+          path: pages
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Package exact source and deployed static build separately per variant
+        env:
+          EXPECTED: ${{ matrix.sha }}
+          VARIANT: ${{ matrix.variant }}
+          SUBDIR: ${{ matrix.subdir }}
+        run: |
+          set -euo pipefail
+          test "$(git -C source rev-parse HEAD)" = "$EXPECTED"
+          mkdir -p extracted package/deployed output restore
+          tar -xf pages/artifact.tar -C extracted
+          test "$(cat extracted/$SUBDIR/source-commit.txt)" = "$EXPECTED"
+          git -C source archive --format=tar HEAD | gzip -n > package/source.tar.gz
+          cp -a extracted/$SUBDIR/assets package/deployed/
+          cp extracted/$SUBDIR/index.html extracted/$SUBDIR/source-commit.txt package/deployed/
+          printf '%s\n' "$EXPECTED" > package/SOURCE_COMMIT.txt
+          printf '%s\n' 'Restore: extract this archive; extract source.tar.gz to a new directory; run npm ci and npm run build with Node 22. Serve deployed/ via an HTTP server for the original compiled presentation. SHA256SUMS verifies exact packaged bytes.' > package/RESTORE.txt
+          (cd package && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          (cd package && zip -q -r "../output/X-IDS-$VARIANT-S01-S13.zip" .)
+          (cd output && sha256sum *.zip > archive.sha256)
+          unzip -t output/X-IDS-$VARIANT-S01-S13.zip
+          unzip -q output/X-IDS-$VARIANT-S01-S13.zip -d restore
+          (cd restore && sha256sum -c SHA256SUMS)
+          mkdir restored-source
+          tar -xf restore/source.tar.gz -C restored-source
+          git -C source archive --format=tar HEAD | tar -tf - | sort > original-paths.txt
+          tar -tf restore/source.tar.gz | sort > restored-paths.txt
+          diff -u original-paths.txt restored-paths.txt
+          git -C source ls-files -z | while IFS= read -r -d '' file; do cmp "source/$file" "restored-source/$file"; done
+          diff -qr "extracted/$SUBDIR/assets" restore/deployed/assets
+          cmp "extracted/$SUBDIR/index.html" restore/deployed/index.html
+          cmp "extracted/$SUBDIR/source-commit.txt" restore/deployed/source-commit.txt
+      - name: Rebuild and run original code tests from extracted source
+        working-directory: restored-source
+        env:
+          TESTS: ${{ matrix.tests }}
+        run: |
+          set -euo pipefail
+          npm ci
+          npm run build
+          node --test $TESTS
+      - name: Compare restored build to exact deployed files
+        run: |
+          set -euo pipefail
+          diff -qr restored-source/dist/assets restore/deployed/assets
+          cmp restored-source/dist/index.html restore/deployed/index.html
+          echo "D6_RESTORE_OK ${{ matrix.variant }} ${{ matrix.sha }}"
+          cat output/archive.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: X-IDS-D6-${{ matrix.variant }}
+          path: output/
+          retention-days: 90
