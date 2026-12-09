@@ -112,3 +112,5 @@ C12-03 — separate Decision Tree Advantages (left) and Limitations (right) into
 C12-04 — user feedback: centred tree, lowered comparison panels, two-line Decision Nodes label, removed definition and baseline-role paragraphs. ChatGPT `c09ac18`, Arena Refined `b789fa2`. Preserved node radii and logical timings.
 
 C12-05 — authorized mobile landscape-only closing question clearance: ChatGPT `598bab6`, Arena Refined `279cc38`. Desktop styling, tree, result, timings unchanged. Rebuild and run browser regression before acceptance.
+
+C13-01 — enlarged five Random Forest canopies within existing vote columns: ChatGPT `c3dfad2`, Arena Refined `2c80f76`. Preserve variant-specific design, illustrative votes, timing and explanatory text; S12 unchanged.
