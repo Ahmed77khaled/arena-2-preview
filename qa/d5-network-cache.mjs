@@ -74,17 +74,20 @@ try {
 
       await page.keyboard.press('ArrowRight');
       await page.waitForFunction(()=>document.querySelector('.frame').dataset.openingState==='complete');
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
       if(treatment!=='original') {
         // Deterministic SVG/CSS clocks at the same frozen pose for pixel parity.
-        await page.evaluate(()=>{const n=document.querySelector('.network-layer svg');n.pauseAnimations();n.setCurrentTime(16);document.querySelector('.frame').getAnimations({subtree:true}).forEach(a=>a.pause());});
+        await page.evaluate(()=>{const n=document.querySelector('.network-layer svg');n.pauseAnimations();n.setCurrentTime(16);window.__d5Running=document.querySelector('.frame').getAnimations({subtree:true}).filter(a=>a.playState==='running');window.__d5Running.forEach(a=>a.pause());});
         const base='qa-results/'+variant+'-'+treatment;
         await page.screenshot({path:base+'-before.png'});
         await cacheNodes(page,treatment);
         await page.waitForTimeout(120);
         await page.screenshot({path:base+'-after.png'});
-        await page.evaluate(()=>{const n=document.querySelector('.network-layer svg');n.unpauseAnimations();});
+        await page.evaluate(()=>{const n=document.querySelector('.network-layer svg');n.unpauseAnimations();window.__d5Running.forEach(a=>a.play());});
       }
       for(const id of ids){
+        await page.waitForTimeout(120);
+        console.log('D5_STEP',treatment,id,await page.locator('.frame').getAttribute('data-slide'));
         await page.keyboard.press('ArrowRight');
         await page.waitForFunction(id=>document.querySelector('.frame').dataset.slide===id,id,{timeout:25000});
         if(targets.has(id)) {
