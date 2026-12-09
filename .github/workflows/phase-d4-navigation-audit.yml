@@ -1,0 +1,130 @@
+name: Phase D4 — Navigation and transitions
+on:
+  push:
+    branches: [qa/phase-d4-navigation-audit]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: 48295787990
+          github-token: ${{ github.token }}
+          path: qa-artifact
+      - name: Verify exact deployed variants
+        run: |
+          mkdir -p qa-site/arena-2-preview qa-results
+          tar -xf qa-artifact/artifact.tar -C qa-site/arena-2-preview
+          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "ead8fcbf29a599b5f2c1d8f3bad4ed94b41b444f"
+          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "adaf9a016c0552ea03cb32b00705e07dc8e2590e"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Check forward and reverse transitions, controls and touch
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory qa-site >/tmp/d4-server.log 2>&1 &
+          cat > audit.mjs <<'JS'
+          import { chromium } from 'playwright';
+          import { writeFile } from 'node:fs/promises';
+          const browser=await chromium.launch({headless:true});
+          const ids=['opening','team','intro','problem','objectives','architecture','dataset','preprocessing','features','imbalance','ml','dt','rf'];
+          const cases=['chatgpt','arena'].flatMap(v=>[[v,1440,810,true],[v,844,390,true],[v,1440,810,false]]);
+          const results=[];
+          async function run([v,w,h,motion]){
+            const key=[v,w,h,motion?'motion':'reduced'].join('-');
+            const row={key,checks:[],transitions:[],errors:[]};
+            const p=await browser.newPage({viewport:{width:w,height:h},hasTouch:w<900,reducedMotion:motion?'no-preference':'reduce'});
+            p.on('pageerror',e=>row.errors.push(String(e)));
+            p.on('response',r=>{if(r.status()>=400)row.errors.push(r.status()+' '+r.url());});
+            const check=(name,pass,details={})=>row.checks.push({name,pass:!!pass,...details});
+            const url='http://127.0.0.1:8765/arena-2-preview/'+(v==='arena'?'arena-refined/':'');
+            const state=()=>p.evaluate(()=>{
+              const f=document.querySelector('.frame'),active=[...f.querySelectorAll('.slide[data-active="true"]')];
+              const bar=active[0]?.querySelector('.deck-bar');
+              return {id:f.dataset.slide,motion:f.dataset.motion,morph:f.dataset.architectureMorph,opening:f.dataset.openingState,supervision:f.dataset.supervision,mode:f.dataset.displayMode,active:active.length,activeInert:active.some(e=>e.inert),inactiveInteractive:[...f.querySelectorAll('.slide[data-active="false"]')].filter(e=>!e.inert).length,number:bar?.querySelector('time strong')?.textContent,progress:bar?.querySelectorAll('.deck-progress li[data-state="current"]').length,built:bar?.querySelectorAll('.deck-progress li[data-state="built"]').length,planned:bar?.querySelectorAll('.deck-progress li[data-state="planned"]').length,disabled:bar?.querySelector('[aria-label="Next slide"]')?.disabled,fullscreen:!!document.fullscreenElement};
+            });
+            async function wait(id){
+              await p.waitForFunction(id=>document.querySelector('.frame')?.dataset.slide===id,id,{timeout:18000});
+              await p.waitForFunction(()=>{const f=document.querySelector('.frame');return f.dataset.motion!=='transition'&&f.dataset.supervision!=='active';},null,{timeout:18000});
+            }
+            async function move(id,action,label){
+              const before=await state();
+              await p.evaluate(()=>{window.__nav={};const f=document.querySelector('.frame');const old=f.dataset.slide;const observer=new MutationObserver(()=>{if(f.dataset.slide!==old&&window.__nav.start===undefined){window.__nav.start=performance.now();window.__nav.morph=f.dataset.architectureMorph;window.__nav.transition=f.dataset.motion;}if(window.__nav.start!==undefined&&f.dataset.motion!=='transition'){window.__nav.end=performance.now();observer.disconnect();}});observer.observe(f,{attributes:true,attributeFilter:['data-slide','data-motion','data-architecture-morph']});});
+              await action();await wait(id);
+              const after=await state();
+              const times=await p.evaluate(()=>window.__nav);
+              const duration=times.end===undefined?null:times.end-times.start;
+              const morph=(before.id==='objectives'&&id==='architecture')||(before.id==='architecture'&&id==='objectives');
+              const expected=ids.indexOf(id)+1;
+              const t={label,from:before.id,to:id,duration,morph:times.morph,transition:times.transition};
+              row.transitions.push(t);
+              check(label+':state',after.id===id&&after.active===1&&!after.activeInert&&after.inactiveInteractive===0,{after});
+              if(id!=='opening')check(label+':footer',after.number===String(expected).padStart(2,'0')&&after.progress===1&&after.built===12&&after.planned===11);
+              check(label+':morph',after.morph===String(morph),{after:after.morph});
+              if(motion&&before.id!=='opening')check(label+':duration',duration!==null&&duration>=(morph?850:450)&&duration<=(morph?1250:1050),t);
+              if(!motion)check(label+':reduced',after.motion!=='transition');
+            }
+            const keypress=k=>()=>p.keyboard.press(k);
+            const button=label=>()=>p.locator('.slide[data-active="true"] .deck-bar').getByRole('button',{name:label,exact:true}).click();
+            async function swipe(dx,dy){
+              await p.evaluate(({dx,dy})=>{const f=document.querySelector('.frame'),r=f.getBoundingClientRect(),x=r.left+r.width*.5,y=r.top+r.height*.5;
+                const point=(a,b)=>new Touch({identifier:1,target:f,clientX:a,clientY:b});
+                const start=point(x,y),end=point(x+dx,y+dy);
+                f.dispatchEvent(new TouchEvent('touchstart',{touches:[start],targetTouches:[start],changedTouches:[start],bubbles:true}));
+                f.dispatchEvent(new TouchEvent('touchend',{touches:[],targetTouches:[],changedTouches:[end],bubbles:true}));
+              },{dx,dy});
+            }
+            try{
+              await p.goto(url+'?mode=projector');
+              await p.locator('.frame').waitFor();
+              await p.keyboard.press('ArrowRight');
+              await p.waitForFunction(()=>document.querySelector('.frame')?.dataset.openingState==='complete',null,{timeout:20000});
+              for(let i=1;i<ids.length;i++)await move(ids[i],keypress('ArrowRight'),'forward-'+i);
+              check('last-slide-boundary',(await state()).disabled===true);
+              await p.keyboard.press('ArrowRight');check('no-advance-past-rf',(await state()).id==='rf');
+              for(let i=ids.length-2;i>=1;i--)await move(ids[i],keypress('ArrowLeft'),'backward-'+i);
+              await move('intro',button('Next slide'),'next-button');
+              await move('team',button('Previous slide'),'previous-button');
+              await move('intro',keypress('Space'),'space-after-click');
+              const mode0=await state();await p.keyboard.press('p');const mode1=await state();
+              check('P-toggle',mode0.mode==='projector'&&mode1.mode==='cinematic'&&mode1.id===mode0.id);
+              await p.keyboard.press('p');check('P-toggle-back',(await state()).mode==='projector');
+              await p.keyboard.press('f');await p.waitForFunction(()=>!!document.fullscreenElement,null,{timeout:5000});check('F-enter',(await state()).fullscreen);
+              await p.keyboard.press('f');await p.waitForFunction(()=>!document.fullscreenElement,null,{timeout:5000});check('F-exit',!(await state()).fullscreen);
+              await move('rf',keypress('End'),'end-key');
+              await move('opening',keypress('Home'),'home-key');
+              await p.keyboard.press('ArrowLeft');check('first-slide-boundary',(await state()).id==='opening');
+              await move('team',keypress('ArrowRight'),'revisit-team');
+              if(w<900){
+                await swipe(8,0);await p.waitForTimeout(120);check('tap-no-navigation',(await state()).id==='team');
+                await swipe(12,100);await p.waitForTimeout(120);check('vertical-swipe-no-navigation',(await state()).id==='team');
+                await move('intro',()=>swipe(-120,8),'touch-forward');
+                await move('team',()=>swipe(120,8),'touch-back');
+              }
+              await p.screenshot({path:'qa-results/'+key+'.png'});
+            }catch(e){row.errors.push(String(e));}
+            finally{await p.close();results.push(row);console.log('D4_CASE '+JSON.stringify({key,checks:row.checks.length,failed:row.checks.filter(c=>!c.pass),transitions:row.transitions,errors:row.errors}));}
+          }
+          for(let i=0;i<cases.length;i+=2)await Promise.all(cases.slice(i,i+2).map(run));
+          await browser.close();await writeFile('qa-results/report.json',JSON.stringify(results,null,2));
+          const failed=results.filter(r=>r.errors.length||r.checks.some(c=>!c.pass)||r.transitions.length<27);
+          console.log('D4_SUMMARY '+JSON.stringify({cases:results.length,checks:results.reduce((a,r)=>a+r.checks.length,0),transitions:results.reduce((a,r)=>a+r.transitions.length,0),failed:failed.map(r=>r.key)}));
+          if(failed.length)process.exitCode=1;
+          JS
+          node audit.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phase-d4-navigation-evidence
+          path: qa-results/
+          retention-days: 14
