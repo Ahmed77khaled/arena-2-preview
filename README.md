@@ -124,3 +124,5 @@ C13-03 — matched left/right comparison panels and aligned forest/votes: ChatGP
 C13-03 correction — Arena teaching rail clearance: ChatGPT `d7c9e23` unchanged, Arena `bce88e6`.
 
 C13-04 — show final class and count after all five tally segments: ChatGPT `7f661e8`, Arena `645f690`; layout and handoff unchanged.
+
+C13-05 — clarify sequential boosting handoff without implementing S14: ChatGPT `db83ae2`, Arena `3aca355`.
