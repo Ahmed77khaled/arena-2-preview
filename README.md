@@ -138,3 +138,5 @@ Retry after updating historical opening test to approved global wordmark removal
 D2 documentation-based correction — roster, flow definition, enhanced dataset, feature preparation and neutral cleaned-data outcome. ChatGPT `ef7e58a`, Arena `b12f6aa`. Notebook-dependent implementation verification deferred.
 
 D2 retry: align historical team-display test with the documented roster. ChatGPT `6af166c`, Arena `b12f6aa`.
+
+User refinement — short display names, centered S05/S09 takeaway, one-second S05/S06 handoff, reposition S12/S13 comparison cards. ChatGPT `c586212`, Arena `73e95c9`.
