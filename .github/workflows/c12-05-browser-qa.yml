@@ -1,4 +1,4 @@
-name: C13-04 Random Forest Browser QA
+name: C13-05 Random Forest Browser QA
 on:
   push:
     branches: [qa/c12-05-decision-tree]
@@ -15,15 +15,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: 48278976573
+          run-id: 48279999282
           github-token: ${{ github.token }}
           path: qa-artifact
       - name: Extract and verify exact deployment
         run: |
           mkdir -p qa-site/arena-2-preview qa-results
           tar -xf qa-artifact/artifact.tar -C qa-site/arena-2-preview
-          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "7f661e8b1c4be99ea23e1c9d24ce28b4be95699a"
-          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "645f690fd1c4d68734a7a25987e40b1503c7118f"
+          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "db83ae2e176874c748ff85afa5a89d914cc314ee"
+          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "3aca35530b90a57092d5fef8c15211ff044a16f4"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -106,7 +106,7 @@ jobs:
               result.checks.votes=l.votes.join(',')==='BENIGN,ATTACK,BENIGN,ATTACK,BENIGN'&&l.visibleVotes;
               result.checks.result=l.result.includes('BENIGN')&&l.result.includes('3 of 5 votes');
               result.checks.disclaimer=l.note.includes('not actual X-IDS predictions');
-              result.checks.handoff=l.question.includes('What if the next tree could learn from previous mistakes?')&&l.questionVisible;
+              result.checks.handoff=l.question.includes('What if trees learned sequentially to reduce prediction errors?')&&l.questionVisible;
               const copy=(await page.locator('.slide[data-active="true"] '+(v==='arena'?'.rf-rail':'.rf-explainer')+', .slide[data-active="true"] .rf-comparison').allTextContents()).join(' ');
               result.checks.conciseCopy=['Bootstrap Sampling','Resample rows with replacement.','Random Feature Selection','Random feature subset per split.','Majority Voting','Most votes win here','Advantages','Limitations','Role in X-IDS'].every(t=>copy.includes(t))&&!copy.includes("Why It's More Stable")&&!copy.includes('Ask many trees, then combine their answers');
               result.copy=copy;
@@ -127,6 +127,9 @@ jobs:
               result.checks.questionFooter=z.question.bottom<=z.footer.top+1;
               result.checks.finalResultVisible=await page.locator('.slide[data-active="true"] '+(v==='arena'?'.rf-result':'.rf-voting-result')).evaluate(e=>+getComputedStyle(e).opacity>.98);
 
+              result.handoff=await page.locator('.slide[data-active="true"] .rf-question').evaluate(e=>({text:e.textContent.trim(),overflowX:e.scrollWidth-e.clientWidth,overflowY:e.scrollHeight-e.clientHeight,visible:+getComputedStyle(e).opacity>.98}));
+              result.checks.handoffFits=result.handoff.visible&&result.handoff.overflowX<=1&&result.handoff.overflowY<=1;
+              result.checks.sequentialHandoff=result.handoff.text.includes('What if trees learned sequentially to reduce prediction errors?')&&!result.handoff.text.includes('next tree could learn');
               await page.screenshot({path:'qa-results/'+key+'-final.png'});
             }catch(e){result.errors.push(String(e));result.actualSlide=await page.locator('.frame').getAttribute('data-slide').catch(()=>null);await page.screenshot({path:'qa-results/'+key+'-failure.png'}).catch(()=>{});}
             finally{await page.close();results.push(result);console.log('C13_RESULT '+JSON.stringify(result));}
@@ -144,6 +147,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: c13-04-browser-results
+          name: c13-05-browser-results
           path: qa-results/
           retention-days: 14
