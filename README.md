@@ -140,3 +140,5 @@ D2 documentation-based correction — roster, flow definition, enhanced dataset,
 D2 retry: align historical team-display test with the documented roster. ChatGPT `6af166c`, Arena `b12f6aa`.
 
 User refinement — short display names, centered S05/S09 takeaway, one-second S05/S06 handoff, reposition S12/S13 comparison cards. ChatGPT `c586212`, Arena `73e95c9`.
+
+Retry latest user refinements with exact one-second morph timing guard: ChatGPT `ead8fcb`, Arena `9b66356`.
