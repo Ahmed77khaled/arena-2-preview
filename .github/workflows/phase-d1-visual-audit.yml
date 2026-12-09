@@ -1,4 +1,4 @@
-name: D1-F01 — S11 visual regression
+name: D2 — documented content and visual regression
 on:
   push:
     branches: [qa/phase-d1-visual-audit]
@@ -15,15 +15,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: 48282742111
+          run-id: 48289995852
           github-token: ${{ github.token }}
           path: qa-artifact
       - name: Verify frozen C13-05 sources
         run: |
           mkdir -p qa-site/arena-2-preview qa-results
           tar -xf qa-artifact/artifact.tar -C qa-site/arena-2-preview
-          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "d4a5394a791d3b53f3671f05a6253a2c32ba4574"
-          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "cd77d8b49dae4ff876687a5086a8cc5d3c133fe2"
+          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "6af166cb9a2532cf1c1b4c150e01669122d56b13"
+          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "b12f6aadf7d1459afcecac56da5e6ab545fb9cef"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -77,7 +77,7 @@ jobs:
                   mlGeometry={footerGap:footer.top-Math.max(baseline.bottom,q.bottom,take.bottom),labelGap:Math.min(take.top,q.top)-label.bottom,modelGap:turn.y-Math.max(...models.map(b=>b.bottom)),startErrorX:Math.abs(start.x-test.right),startErrorY:Math.abs(start.y-(test.top+test.bottom)/2),endError:Math.abs(end.y-ev.bottom),endInside:end.x>ev.left&&end.x<ev.right,transform:getComputedStyle(ml).transform,scale:Math.hypot(ml.getScreenCTM().a,ml.getScreenCTM().b),routes:[...s.querySelectorAll('.ml-b-wire[data-kind="test"]')].map(e=>e.getAttribute('d'))};
                 }
                 const brokenImages=[...s.querySelectorAll('img')].filter(e=>!e.complete||e.naturalWidth===0).map(e=>e.getAttribute('src'));
-                return {active:f.dataset.slide,mode:f.dataset.displayMode,headings,frame:frame.toJSON(),candidates,brokenImages,mlGeometry};
+                return {copy:s.textContent.replace(/\s+/g,' ').trim(),brandCount:document.querySelectorAll('header .brand').length,active:f.dataset.slide,mode:f.dataset.displayMode,headings,frame:frame.toJSON(),candidates,brokenImages,mlGeometry};
               });
               await p.screenshot({path:'qa-results/'+key+'-'+String(n).padStart(2,'0')+'-'+id+'.png'});
               row.slides.push({n,id,...info});
@@ -103,12 +103,23 @@ jobs:
           console.log('D1_SUMMARY '+JSON.stringify({cases:results.length,captured,expected:78,errors:results.flatMap(r=>r.errors),candidateSlides:results.reduce((n,r)=>n+r.slides.filter(s=>s.candidates.length).length,0)}));
           const mlFailed=results.filter(r=>{const g=r.slides.find(s=>s.id==='ml')?.mlGeometry;return !g||g.footerGap<2||g.labelGap< -1||g.modelGap<=5*g.scale||g.startErrorX>2||g.startErrorY>2||!g.endInside||g.endError>8*g.scale+1||!g.routes.includes('M625 590H1242V506');});
           console.log('D1F01_SUMMARY '+JSON.stringify({cases:results.length,failed:mlFailed.map(r=>r.key)}));
-          if(captured!==78||mlFailed.length||results.some(r=>r.errors.length||r.slides.some(s=>s.brokenImages.length)))process.exitCode=1;
+          const contentFailed=results.filter(r=>{
+            const copy=id=>r.slides.find(s=>s.id===id)?.copy||'';
+            return !copy('team').includes('Aya Ahmed Mosleh')||copy('team').includes('Aya Nofal')||
+              (r.key.startsWith('arena')&&!copy('intro').includes('groups related packets between endpoints over time'))||
+              !copy('architecture').includes('Feature Preparation')||
+              !copy('dataset').includes('Enhanced CIC-IDS2017')||
+              !copy('preprocessing').includes('CLEANED DATA')||copy('preprocessing').includes('MERGE LABELS')||
+              !copy('features').includes('Excluded columns')||!copy('features').includes('Attempted Category')||
+              r.slides.some(s=>s.brandCount!==0);
+          });
+          console.log('D2_SUMMARY '+JSON.stringify({cases:results.length,failed:contentFailed.map(r=>r.key),captured}));
+          if(captured!==78||contentFailed.length||mlFailed.length||results.some(r=>r.errors.length||r.slides.some(s=>s.brokenImages.length)))process.exitCode=1;
           JS
           node audit.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: d1-f01-visual-evidence
+          name: d2-content-visual-evidence
           path: qa-results/
           retention-days: 14
