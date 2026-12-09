@@ -122,3 +122,5 @@ C13-02 corrected: keep concise X-IDS role; ChatGPT `2279ba9`, Arena Refined `d2b
 C13-03 — matched left/right comparison panels and aligned forest/votes: ChatGPT `d7c9e23`, Arena Refined `7921612`.
 
 C13-03 correction — Arena teaching rail clearance: ChatGPT `d7c9e23` unchanged, Arena `bce88e6`.
+
+C13-04 — show final class and count after all five tally segments: ChatGPT `7f661e8`, Arena `645f690`; layout and handoff unchanged.
