@@ -126,3 +126,5 @@ C13-03 correction — Arena teaching rail clearance: ChatGPT `d7c9e23` unchanged
 C13-04 — show final class and count after all five tally segments: ChatGPT `7f661e8`, Arena `645f690`; layout and handoff unchanged.
 
 C13-05 — clarify sequential boosting handoff without implementing S14: ChatGPT `db83ae2`, Arena `3aca355`.
+
+D1-F01 — mobile landscape S11 summary clearance and held-out route registration; ChatGPT `d4a5394`, Arena `cd77d8b`. Desktop, content and timing unchanged.
