@@ -136,14 +136,15 @@ async function motionCase(v){
   result.problemPacketRate=await page.evaluate(()=>document.querySelector('.pk-problem').getAnimations().find(a=>a.animationName==='pk-move')?.playbackRate);
   await step(page,v,'objectives');
   await page.waitForTimeout(3600);
-  // Record frame intervals and transform state around the actual navigation.
   await page.evaluate(()=>{
     window.__morphFrames=[];
     const start=performance.now(), f=document.querySelector('.frame');
     const sample=t=>{
-      const n=document.querySelector('.journey .jnode'), layer=document.querySelector('.journey-layer');
-      window.__morphFrames.push({ms:t-start,slide:f.dataset.slide,motion:f.dataset.motion,x:new DOMMatrix(getComputedStyle(n).transform).m41,layer:getComputedStyle(layer).transform});
-      if(t-start<2600)requestAnimationFrame(sample);
+      const dot=document.querySelectorAll('.arch-handoff-dot')[1];
+      const layer=document.querySelector('.journey-layer');
+      const transform=getComputedStyle(dot).transform;
+      window.__morphFrames.push({ms:t-start,slide:f.dataset.slide,motion:f.dataset.motion,x:transform==='none'?null:new DOMMatrix(transform).m41,opacity:+getComputedStyle(dot).opacity,legacyHidden:getComputedStyle(layer).display==='none'});
+      if(t-start<2400)requestAnimationFrame(sample);
     };requestAnimationFrame(sample);
   });
   await step(page,v,'architecture');
@@ -152,9 +153,17 @@ async function motionCase(v){
   await page.waitForTimeout(1000);
   const morphFrames=await page.evaluate(()=>window.__morphFrames);
   const activeMorph=morphFrames.filter(x=>x.slide==='architecture'&&x.motion==='transition');
+  const visible=activeMorph.filter(x=>x.opacity>.05&&x.x!==null);
   const gaps=activeMorph.slice(1).map((x,i)=>x.ms-activeMorph[i].ms).sort((a,b)=>a-b);
-  result.morph={durationMs:activeMorph.length?Math.round(activeMorph.at(-1).ms-activeMorph[0].ms):null,frames:activeMorph.length,p95FrameMs:gaps.length?Math.round(gaps[Math.floor((gaps.length-1)*.95)]):null,maxFrameMs:gaps.length?Math.round(gaps.at(-1)):null,stableLayer:activeMorph.every(x=>x.layer==='none'),nodeTravel:activeMorph.length?Math.round(Math.abs(activeMorph.at(-1).x-activeMorph[0].x)):0};
-  await page.screenshot({path:out+'/'+v+'-architecture-morph.png'});
+  result.morph={durationMs:activeMorph.length?Math.round(activeMorph.at(-1).ms-activeMorph[0].ms):null,frames:activeMorph.length,p95FrameMs:gaps.length?Math.round(gaps[Math.floor((gaps.length-1)*.95)]):null,legacyHidden:activeMorph.every(x=>x.legacyHidden),nodeTravel:visible.length?Math.round(Math.max(...visible.map(x=>x.x))-Math.min(...visible.map(x=>x.x))):0};
+  await page.waitForFunction(()=>{const c=[...document.querySelectorAll('.arch-flow-card')];return c.length===9&&c.every(x=>+getComputedStyle(x).opacity>.99);},null,{timeout:12000});
+  result.architecture=await page.evaluate(()=>{
+    const cards=[...document.querySelectorAll('.arch-flow-card')], arrows=[...document.querySelectorAll('.arch-arrow')],wires=[...document.querySelectorAll('.arch-wire')];
+    return {cards:cards.length,lanes:document.querySelectorAll('.arch-flow-lane').length,arrows:arrows.filter(e=>+getComputedStyle(e).opacity>.99).length,wires:wires.filter(e=>+getComputedStyle(e).opacity>.99).length,
+      hiddenHandoff:[...document.querySelectorAll('.arch-handoff-dot')].every(e=>+getComputedStyle(e).opacity<.01),
+      order:cards.map(e=>e.querySelector('em').textContent),textFits:cards.every(e=>e.scrollWidth<=e.clientWidth+2&&e.scrollHeight<=e.clientHeight+2)};
+  });
+  await page.screenshot({path:out+'/'+v+'-architecture-complete.png'});
   await page.keyboard.press('ArrowLeft');
   await page.waitForFunction(()=>document.querySelector('.frame').dataset.slide==='objectives'&&document.querySelector('.frame').dataset.architectureMorph==='true');
   await page.waitForFunction(()=>document.querySelector('.frame').dataset.motion==='focus',null,{timeout:6000});
@@ -171,12 +180,14 @@ async function motionCase(v){
    const tag=document.querySelector('.preprocessing-canvas .pre-tag');
    const start=performance.now(), points=[];
    while(performance.now()-start<6100){
-    points.push({ms:Math.round(performance.now()-start),rows:Number(node.textContent.replace(/,/g,'')),equationOpacity:Number(getComputedStyle(math).opacity),tagOpacity:Number(getComputedStyle(tag).opacity)});
+    points.push({ms:Math.round(performance.now()-start),rows:Number(node.textContent.replace(/,/g,'')),equationOpacity:Number(getComputedStyle(math).opacity),tagOpacity:Number(getComputedStyle(tag).opacity),connections:[...document.querySelectorAll('.pre-connector')].map(e=>+getComputedStyle(e).opacity),stepOpacity:[...document.querySelectorAll('.pre-step')].map(e=>+getComputedStyle(e).opacity)});
     await new Promise(r=>setTimeout(r,50));
    }
    return points;
   });
   result.samples=samples;
+  result.connectorOrder=samples.every(x=>x.connections.length===5&&x.stepOpacity.length===6&&x.connections.every((op,i)=>op<.05||x.stepOpacity[i+1]>.05));
+  result.connectorComplete=samples.at(-1).connections.every(x=>x>.99);
   const first=samples.find(x=>x.rows<2099976), intermediate=samples.find(x=>x.rows===2084723), final=samples.find(x=>x.rows===2084722);
   result.countdownMs=intermediate&&first?intermediate.ms-first.ms:null;
   result.intermediateHoldMs=final&&intermediate?final.ms-intermediate.ms:null;
@@ -204,4 +215,4 @@ try{
 const errors=cases.flatMap(c=>c.errors).concat(runtime.flatMap(c=>c.errors));
 const geometryFlags=cases.reduce((n,c)=>n+c.slides.reduce((m,s)=>m+s.issues.length,0),0);
 console.log('SUMMARY',JSON.stringify({cases:cases.length,slides:cases.reduce((n,c)=>n+c.slides.length,0),geometryFlags,errors:errors.length}));
-if(errors.length||cases.some(c=>c.slides.length!==13||!c.toggle?.sameSlide||!c.toggle?.restored||!c.back)||runtime.some(c=>c.morphAttribute!=='true'||!c.reverseMorph||!c.morphScope||!c.morph?.stableLayer||!(c.morph.durationMs>=1400&&c.morph.durationMs<=2400)||c.morph.nodeTravel<30||!c.scanForward||c.scanForward.rate!==.75||c.scanForward.iterations!==1||c.scanForward.forward<.95||c.scanForward.reverse>.05||!c.scanReverse||c.scanReverse.reverse<.95||c.scanReverse.forward>.05||!c.scanFinished||c.scanFinished.opacity>.01||c.scanFinished.complete<.99||!c.scanStaysHidden||c.problemPacketRate!==.75||!c.problemCounters?.some(s=>s.includes('75.3'))||!c.problemCounters?.some(s=>s.includes('26'))||!c.openingStillPlaying||c.modeDuringOpening!=='cinematic'||!c.sameSlideDuringCounter||!c.cleanedRows?.includes('2,084,722')||!c.monotonic||!c.equationAfterFinal||!c.tagAfterFinal||!(c.countdownMs>=1500&&c.countdownMs<=2200)||!(c.intermediateHoldMs>=450&&c.intermediateHoldMs<=1000)))process.exitCode=1;
+if(errors.length||cases.some(c=>c.slides.length!==13||!c.toggle?.sameSlide||!c.toggle?.restored||!c.back)||runtime.some(c=>c.morphAttribute!=='true'||!c.reverseMorph||!c.morphScope||!c.morph?.legacyHidden||!(c.morph.durationMs>=1400&&c.morph.durationMs<=2400)||c.morph.nodeTravel<30||c.architecture?.cards!==9||c.architecture?.lanes!==3||c.architecture?.arrows!==8||c.architecture?.wires!==8||!c.architecture?.hiddenHandoff||!c.architecture?.textFits||!c.connectorOrder||!c.connectorComplete||!c.scanForward||c.scanForward.rate!==.75||c.scanForward.iterations!==1||c.scanForward.forward<.95||c.scanForward.reverse>.05||!c.scanReverse||c.scanReverse.reverse<.95||c.scanReverse.forward>.05||!c.scanFinished||c.scanFinished.opacity>.01||c.scanFinished.complete<.99||!c.scanStaysHidden||c.problemPacketRate!==.75||!c.problemCounters?.some(s=>s.includes('75.3'))||!c.problemCounters?.some(s=>s.includes('26'))||!c.openingStillPlaying||c.modeDuringOpening!=='cinematic'||!c.sameSlideDuringCounter||!c.cleanedRows?.includes('2,084,722')||!c.monotonic||!c.equationAfterFinal||!c.tagAfterFinal||!(c.countdownMs>=1500&&c.countdownMs<=2200)||!(c.intermediateHoldMs>=450&&c.intermediateHoldMs<=1000)))process.exitCode=1;
