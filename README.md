@@ -156,3 +156,5 @@ Arena S14 exact bundle import `b7a68d0`; ChatGPT unchanged `11aceb2`. Include Ar
 ChatGPT S14 From Error to Detection story pass `47642e3`; Arena source unchanged pending combined correction and story implementation. Browser verification tracked separately.
 
 ChatGPT S14 audience simplification `dfcf894`: three short story beats, reduced copy, preserved score animation and accessibility. Arena independent revision pending.
+
+S14 ChatGPT desktop training label clearance correction `ec6c663`; scoped retry pending.
