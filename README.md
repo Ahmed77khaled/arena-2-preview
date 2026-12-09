@@ -128,3 +128,5 @@ C13-04 — show final class and count after all five tally segments: ChatGPT `7f
 C13-05 — clarify sequential boosting handoff without implementing S14: ChatGPT `db83ae2`, Arena `3aca355`.
 
 D1-F01 — mobile landscape S11 summary clearance and held-out route registration; ChatGPT `d4a5394`, Arena `cd77d8b`. Desktop, content and timing unchanged.
+
+S13 user-requested static explanation removal + D1-F02 mobile S10 readability: ChatGPT `8ee2ab2`, Arena `9a2dfd0`. Retain comparison cards, vote animation, question and chart data.
