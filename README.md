@@ -118,3 +118,5 @@ C13-01 — enlarged five Random Forest canopies within existing vote columns: Ch
 C13-02 — concise Random Forest teaching copy, preserving geometry, votes, timing and handoff: ChatGPT `c6b5ccb`, Arena Refined `da966bb`.
 
 C13-02 corrected: keep concise X-IDS role; ChatGPT `2279ba9`, Arena Refined `d2b41bd`. Original teaching-point test retained.
+
+C13-03 — matched left/right comparison panels and aligned forest/votes: ChatGPT `d7c9e23`, Arena Refined `7921612`.
