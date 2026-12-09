@@ -127,8 +127,18 @@ jobs:
               result.checks.questionFooter=z.question.bottom<=z.footer.top+1;
               result.checks.finalResultVisible=await page.locator('.slide[data-active="true"] '+(v==='arena'?'.rf-result':'.rf-voting-result')).evaluate(e=>+getComputedStyle(e).opacity>.98);
 
-              result.handoff=await page.locator('.slide[data-active="true"] .rf-question').evaluate(e=>({text:e.textContent.trim(),overflowX:e.scrollWidth-e.clientWidth,overflowY:e.scrollHeight-e.clientHeight,visible:+getComputedStyle(e).opacity>.98}));
-              result.checks.handoffFits=result.handoff.visible&&result.handoff.overflowX<=1&&result.handoff.overflowY<=1;
+              result.handoff=await page.locator('.slide[data-active="true"] .rf-question').evaluate(e=>{
+                const box=e.getBoundingClientRect(), walker=document.createTreeWalker(e,NodeFilter.SHOW_TEXT), rects=[];
+                while(walker.nextNode()){
+                  const n=walker.currentNode;
+                  if(!n.textContent.trim())continue;
+                  const range=document.createRange();range.selectNodeContents(n);
+                  for(const r of range.getClientRects())if(r.width&&r.height)rects.push(r.toJSON());
+                }
+                const shine=getComputedStyle(e,'::after');
+                return {text:e.textContent.trim(),overflowX:e.scrollWidth-e.clientWidth,overflowY:e.scrollHeight-e.clientHeight,visible:+getComputedStyle(e).opacity>.98,textRects:rects.length,textOverflowX:Math.max(0,...rects.map(r=>Math.max(box.left-r.left,r.right-box.right))),textOverflowY:Math.max(0,...rects.map(r=>Math.max(box.top-r.top,r.bottom-box.bottom))),clipsDecoration:['hidden','clip'].includes(getComputedStyle(e).overflowX),shineTransform:shine.transform,shineBackground:shine.backgroundImage};
+              });
+              result.checks.handoffFits=result.handoff.visible&&result.handoff.textRects>0&&result.handoff.textOverflowX<=1&&result.handoff.textOverflowY<=1&&(result.handoff.overflowX<=1||result.handoff.clipsDecoration);
               result.checks.sequentialHandoff=result.handoff.text.includes('What if trees learned sequentially to reduce prediction errors?')&&!result.handoff.text.includes('next tree could learn');
               await page.screenshot({path:'qa-results/'+key+'-final.png'});
             }catch(e){result.errors.push(String(e));result.actualSlide=await page.locator('.frame').getAttribute('data-slide').catch(()=>null);await page.screenshot({path:'qa-results/'+key+'-failure.png'}).catch(()=>{});}
