@@ -1,7 +1,7 @@
-name: Phase D5 — Desktop frame diagnosis
+name: Phase D5 — SVG rendering experiment
 on:
   push:
-    branches: [qa/phase-d5-desktop-diagnosis]
+    branches: [qa/phase-d5-network-cache]
   workflow_dispatch:
 permissions:
   contents: read
@@ -50,13 +50,14 @@ jobs:
       - run: |
           npm install --no-save --no-package-lock playwright@1.51.1
           npx playwright install --with-deps chromium
-      - name: Compare repeated desktop playback on one runner
+      - name: Measure original and cached vector nodes on the same runner
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory qa-site >/tmp/d5-server.log 2>&1 &
-          node qa/d5-desktop-diagnosis.mjs
+          node qa/d5-network-cache.mjs
+          python3 qa/compare-cache.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: d5-desktop-diagnosis-${{ matrix.variant }}
+          name: d5-network-cache-${{ matrix.variant }}
           path: qa-results/
           retention-days: 14
