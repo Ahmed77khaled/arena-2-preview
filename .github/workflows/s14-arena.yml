@@ -1,0 +1,41 @@
+name: Arena S14 browser QA
+on:
+  push:
+    branches: [qa/s14-arena-browser]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Ahmed77khaled/arena-2
+          ref: b7a68d087988cd500cf1492059cffdc31f5e290f
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build and regressions
+        working-directory: source
+        run: |
+          npm ci
+          npm run build
+          node --test qa/test02.cjs qa/test08.cjs qa/test09.cjs qa/testTouch.cjs qa/testOpeningGate.cjs qa/testStructure.cjs qa/testModelLayout.cjs qa/test14.cjs qa/test-motion-timing.cjs
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - run: |
+          mkdir -p qa-results
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory source/dist >/tmp/s14-server.log 2>&1 &
+          node qa/s14-arena.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arena-s14-browser-evidence
+          path: qa-results/
