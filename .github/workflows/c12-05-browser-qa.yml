@@ -1,4 +1,4 @@
-name: C13-05 Random Forest Browser QA
+name: S13 copy removal and D1-F02 chart QA
 on:
   push:
     branches: [qa/c12-05-decision-tree]
@@ -15,15 +15,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: 48279999282
+          run-id: 48285392490
           github-token: ${{ github.token }}
           path: qa-artifact
       - name: Extract and verify exact deployment
         run: |
           mkdir -p qa-site/arena-2-preview qa-results
           tar -xf qa-artifact/artifact.tar -C qa-site/arena-2-preview
-          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "db83ae2e176874c748ff85afa5a89d914cc314ee"
-          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "3aca35530b90a57092d5fef8c15211ff044a16f4"
+          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "8ee2ab201f1385155ce4c759deea332a16641383"
+          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "9a2dfd073c0ed88ed05d08453f9d11e0a2efcb6e"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -56,6 +56,20 @@ jobs:
                 await page.waitForFunction(id=>document.querySelector('.frame')?.dataset.slide===id,id,{timeout:18000});
                 if(motion)await page.waitForFunction(()=>document.querySelector('.frame')?.dataset.motion==='focus',null,{timeout:10000});
                 if(v==='chatgpt'&&id==='team')await page.waitForFunction(()=>document.querySelector('.frame')?.dataset.supervision==='idle',null,{timeout:18000});
+                if(id==='imbalance'){
+                  if(motion)await page.waitForFunction(()=>+getComputedStyle(document.querySelector('.slide[data-active="true"] .im-cnote')).opacity>.99,null,{timeout:15000});
+                  await page.waitForTimeout(250);
+                  result.chart=await page.evaluate(()=>{
+                    const s=document.querySelector('.slide[data-active="true"]'),f=document.querySelector('.frame'),r=e=>e.getBoundingClientRect(),range=e=>{const x=document.createRange();x.selectNodeContents(e);return x.getBoundingClientRect();};
+                    const rows=[...s.querySelectorAll('.im-rowlb')],ticks=[...s.querySelectorAll('.im-tick')],counts=[...s.querySelectorAll('.im-count')],note=s.querySelector('.im-cnote'),scale=Math.hypot(s.querySelector('.im-viz').getScreenCTM().a,s.querySelector('.im-viz').getScreenCTM().b),foot=r(f.querySelector('.deck-bar'));
+                    const nb=range(note),rb=rows.map(r),tb=ticks.map(r);
+                    return {rows:rows.length,ticks:ticks.map(e=>e.textContent),counts:counts.map(e=>e.textContent),rowPx:parseFloat(getComputedStyle(rows[0]).fontSize)*scale,tickPx:parseFloat(getComputedStyle(ticks[0]).fontSize)*scale,noteGap:nb.top-Math.max(...tb.map(b=>b.bottom)),footerGap:foot.top-nb.bottom,rowGap:Math.min(...rb.slice(1).map((b,i)=>b.top-rb[i].bottom)),tickGap:Math.min(...tb.slice(1).map((b,i)=>b.left-tb[i].right)),note:note.textContent};
+                  });
+                  const ch=result.chart;
+                  result.checks.chartData=ch.rows===10&&ch.ticks.join(',')==='0.1,1,10,100,1K,10K,100K,1M'&&ch.counts.join('|')==='314,095|31,812|31,694|19,029|13,724|1,513|813|794|2|1';
+                  if(w<=950)result.checks.chartMobileReadability=ch.rowPx>=9&&ch.tickPx>=8&&ch.rowGap>=0&&ch.tickGap>=0&&ch.noteGap>=0&&ch.footerGap>=1;
+                  await page.screenshot({path:'qa-results/'+key+'-s10.png'});
+                }
               }
               if(motion){
                 result.motion=await page.evaluate(async v=>{
@@ -108,15 +122,15 @@ jobs:
               result.checks.disclaimer=l.note.includes('not actual X-IDS predictions');
               result.checks.handoff=l.question.includes('What if trees learned sequentially to reduce prediction errors?')&&l.questionVisible;
               const copy=(await page.locator('.slide[data-active="true"] '+(v==='arena'?'.rf-rail':'.rf-explainer')+', .slide[data-active="true"] .rf-comparison').allTextContents()).join(' ');
-              result.checks.conciseCopy=['Bootstrap Sampling','Resample rows with replacement.','Random Feature Selection','Random feature subset per split.','Majority Voting','Most votes win here','Advantages','Limitations','Role in X-IDS'].every(t=>copy.includes(t))&&!copy.includes("Why It's More Stable")&&!copy.includes('Ask many trees, then combine their answers');
+              result.checks.conciseCopy=['Advantages','Limitations'].every(t=>copy.includes(t))&&!/Bootstrap Sampling|Random Feature Selection|Majority Voting|Resample rows with replacement|Random feature subset per split|Most votes win here|Role in X-IDS/.test(copy);
               result.copy=copy;
               result.comparison=await page.evaluate(v=>{
                 const s=document.querySelector('.slide[data-active="true"]'), r=e=>e.getBoundingClientRect().toJSON(), get=k=>s.querySelector(k), scale=Math.hypot(get('.rf-viz').getScreenCTM().a,get('.rf-viz').getScreenCTM().b);
                 const a=get('.rf-advantages'), b=get('.rf-limitations'), rail=get(v==='arena'?'.rf-rail':'.rf-explainer'), tally=get(v==='arena'?'.rf-tally':'.rf-voting-panel'), votes=get(v==='arena'?'.rf-chips':'.rf-votes'), q=get('.rf-question');
-                const boxes={advantages:r(a),limitations:r(b),rail:r(rail),tally:r(tally),votes:r(votes),question:r(q),footer:r(document.querySelector('.deck-bar'))};
+                const boxes={advantages:r(a),limitations:r(b),rail:rail?r(rail):null,tally:r(tally),votes:r(votes),question:r(q),footer:r(document.querySelector('.deck-bar'))};
                 const overlap=(x,y)=>Math.min(x.right,y.right)-Math.max(x.left,y.left)>0.8&&Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)>0.8;
-                const pairs=[]; for(const x of ['advantages','limitations']) for(const y of ['rail','tally','votes','question','footer']) if(overlap(boxes[x],boxes[y]))pairs.push(x+'/'+y);
-                const overflow=[a,b,rail].map(e=>({x:e.scrollWidth-e.clientWidth,y:e.scrollHeight-e.clientHeight}));
+                const pairs=[]; for(const x of ['advantages','limitations']) for(const y of ['rail','tally','votes','question','footer']) if(boxes[y]&&overlap(boxes[x],boxes[y]))pairs.push(x+'/'+y);
+                const overflow=[a,b,rail].filter(Boolean).map(e=>({x:e.scrollWidth-e.clientWidth,y:e.scrollHeight-e.clientHeight}));
                 return {boxes,pairs,overflow,scale,visible:[a,b].every(e=>+getComputedStyle(e).opacity>.98)};
               },v);
               const b=result.comparison, z=b.boxes;
@@ -157,6 +171,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: c13-05-browser-results
+          name: s13-copy-d1-f02-results
           path: qa-results/
           retention-days: 14
