@@ -62,7 +62,7 @@ jobs:
               }
               await page.waitForTimeout(350);
               result.layout=await page.evaluate(v=>{
-                const s=document.querySelector('.slide[data-active="true"]'), f=document.querySelector('.frame'), rect=e=>e.getBoundingClientRect(), scale=rect(f).width/1440;
+                const s=document.querySelector('.slide[data-active="true"]'), f=document.querySelector('.frame'), rect=e=>e.getBoundingClientRect(), scale=Math.hypot(s.querySelector('.rf-viz').getScreenCTM().a,s.querySelector('.rf-viz').getScreenCTM().b);
                 const trees=[...s.querySelectorAll('.rf-tree')], votes=[...s.querySelectorAll(v==='arena'?'.rf-chip':'.rf-vote')], tally=s.querySelector(v==='arena'?'.rf-result':'.rf-voting-result'), note=s.querySelector('.rf-demo-note'), q=s.querySelector('.rf-question');
                 const data=trees.map((t,i)=>{
                   const leaves=[...t.querySelectorAll('.rf-leaf')], boxes=leaves.map(rect), centers=boxes.map(b=>(b.left+b.right)/2), card=rect(votes[i]), left=Math.min(...boxes.map(b=>b.left)),right=Math.max(...boxes.map(b=>b.right)),bottom=Math.max(...boxes.map(b=>b.bottom));
