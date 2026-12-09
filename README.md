@@ -142,3 +142,5 @@ D2 retry: align historical team-display test with the documented roster. ChatGPT
 User refinement — short display names, centered S05/S09 takeaway, one-second S05/S06 handoff, reposition S12/S13 comparison cards. ChatGPT `c586212`, Arena `73e95c9`.
 
 Retry latest user refinements with exact one-second morph timing guard: ChatGPT `ead8fcb`, Arena `9b66356`.
+
+Arena S05 mobile footer clearance correction; ChatGPT `ead8fcb` unchanged, Arena `adaf9a0`. Actual architecture handoff measured 976/990ms in previous QA.
