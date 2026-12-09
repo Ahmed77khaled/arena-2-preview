@@ -136,3 +136,5 @@ User visual revision: remove shared top-left X-IDS / RESEARCH SYSTEMS wordmark, 
 Retry after updating historical opening test to approved global wordmark removal: ChatGPT `2d16802`, Arena `d11fbd6`. No source design change from previous trigger.
 
 D2 documentation-based correction — roster, flow definition, enhanced dataset, feature preparation and neutral cleaned-data outcome. ChatGPT `ef7e58a`, Arena `b12f6aa`. Notebook-dependent implementation verification deferred.
+
+D2 retry: align historical team-display test with the documented roster. ChatGPT `6af166c`, Arena `b12f6aa`.
