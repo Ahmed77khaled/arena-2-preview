@@ -69,7 +69,7 @@ jobs:
         run: |
           npm ci
           npm run build
-          node --test qa/test08.cjs qa/test09.cjs qa/testTouch.cjs qa/testStructure.cjs qa/testOpeningGate.cjs
+          node --test qa/test08.cjs qa/test09.cjs qa/testTouch.cjs qa/testStructure.cjs qa/testOpeningGate.cjs qa/testModelLayout.cjs
       - name: Build Arena
         working-directory: arena-source
         run: |
@@ -93,7 +93,7 @@ jobs:
         run: |
           npm ci
           npm run build
-          node --test qa/test02.cjs qa/test08.cjs qa/test09.cjs qa/testTouch.cjs qa/testOpeningGate.cjs qa/testStructure.cjs
+          node --test qa/test02.cjs qa/test08.cjs qa/test09.cjs qa/testTouch.cjs qa/testOpeningGate.cjs qa/testStructure.cjs qa/testModelLayout.cjs
       - name: Assemble independent preview paths
         run: |
           mkdir -p site
