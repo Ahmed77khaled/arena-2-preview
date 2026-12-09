@@ -66,12 +66,20 @@ jobs:
               await p.locator('.frame').waitFor({state:'attached'});
               await p.waitForTimeout(300);
               const state=()=>p.evaluate(()=>({id:document.querySelector('.frame').dataset.slide,mode:document.querySelector('.frame').dataset.openingState}));
-              row.opening.before=await state();await p.keyboard.press('ArrowRight');await p.waitForTimeout(250);row.opening.blocked=await state();
-              const start=Date.now();await p.keyboard.press('Space');
+              row.opening.before=await state();
+              const start=Date.now();
+              await p.keyboard.press('ArrowRight');
+              await p.waitForFunction(motion=>document.querySelector('.frame')?.dataset.openingState===(motion?'playing':'complete'),motion,{timeout:2500});
+              row.opening.started=await state();
+              if(motion){
+                await p.keyboard.press('ArrowRight');
+                await p.waitForTimeout(250);
+                row.opening.blocked=await state();
+              }
               await p.waitForFunction(()=>document.querySelector('.frame')?.dataset.openingState==='complete',null,{timeout:22000});
               row.opening.duration=Date.now()-start;row.opening.after=await state();
               row.opening.title=await p.locator('main h1').evaluate(e=>({text:e.textContent,opacity:+getComputedStyle(e).opacity}));
-              row.opening.pass=row.opening.before.mode==='waiting'&&row.opening.blocked.id==='opening'&&row.opening.blocked.mode==='waiting'&&row.opening.after.id==='opening'&&row.opening.title.opacity>.98&&(motion?row.opening.duration>=5800&&row.opening.duration<=8500:row.opening.duration<1500);
+              row.opening.pass=row.opening.before.mode==='waiting'&&row.opening.started.id==='opening'&&row.opening.started.mode===(motion?'playing':'complete')&&(!motion||(row.opening.blocked.id==='opening'&&row.opening.blocked.mode==='playing'))&&row.opening.after.id==='opening'&&row.opening.title.opacity>.98&&(motion?row.opening.duration>=5800&&row.opening.duration<=8500:row.opening.duration<1500);
               await p.screenshot({path:'qa-results/'+key+'-01-opening.png'});
               for(const [i,id] of ids.entries()){
                 await p.keyboard.press('ArrowRight');
