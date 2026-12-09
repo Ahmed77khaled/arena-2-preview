@@ -15,7 +15,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: 48294548420
+          run-id: 48295787990
           github-token: ${{ github.token }}
           path: qa-artifact
       - name: Verify frozen C13-05 sources
@@ -23,7 +23,7 @@ jobs:
           mkdir -p qa-site/arena-2-preview qa-results
           tar -xf qa-artifact/artifact.tar -C qa-site/arena-2-preview
           test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "ead8fcbf29a599b5f2c1d8f3bad4ed94b41b444f"
-          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "9b663566aab84c6f7745eb69622c04d2a1a4dae8"
+          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "adaf9a016c0552ea03cb32b00705e07dc8e2590e"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
