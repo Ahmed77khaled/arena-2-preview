@@ -10,9 +10,12 @@ const profiles=[
 ];
 const deck=['opening','team','intro','problem','objectives','architecture','dataset','preprocessing','features','imbalance','ml','dt','rf','xgb'];
 const browser=await chromium.launch({headless:true});
-const results=await Promise.all(profiles.map(async ([name,width,height,mode,reduced])=>{
+const results=[];
+for(const [name,width,height,mode,reduced] of profiles){
  const page=await browser.newPage({viewport:{width,height},reducedMotion:reduced});
- const errors=[];const rows=[];
+ await page.bringToFront();
+ page.setDefaultTimeout(60000);
+ const errors=[];const rows=[];let phase='initial';
  page.on('pageerror',e=>errors.push(String(e)));
  page.on('requestfailed',r=>errors.push(r.url()));
  page.on('response',r=>{if(r.status()>=400)errors.push(r.url()+' '+r.status())});
@@ -29,14 +32,16 @@ const results=await Promise.all(profiles.map(async ([name,width,height,mode,redu
    throw Error('navigation to '+target);
  }
  try{
-  await page.goto('http://127.0.0.1:8765/?mode='+mode);
-  await frame.locator('..').locator('.frame[data-display-mode="'+mode+'"]').waitFor();
-  await page.keyboard.press('ArrowRight');
-  await page.waitForFunction(()=>document.querySelector('.frame').dataset.openingState==='complete',null,{timeout:45000});
-  await page.keyboard.press('End');
-  await page.waitForFunction(()=>document.querySelector('.frame').dataset.slide==='xgb');
+  phase='load';await page.goto('http://127.0.0.1:8765/?mode='+mode,{waitUntil:'load'});
+  phase='mode';await page.locator('.frame[data-display-mode="'+mode+'"]').waitFor();
+  phase='opening start';await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(()=>['playing','complete'].includes(document.querySelector('.frame').dataset.openingState),null,{timeout:60000});
+  phase='opening complete';await page.waitForFunction(()=>document.querySelector('.frame').dataset.openingState==='complete',null,{timeout:90000});
+  phase='end navigation';await page.keyboard.press('End');
+  await page.waitForFunction(()=>document.querySelector('.frame').dataset.slide==='xgb',null,{timeout:60000});
+  console.log('D48_READY '+name);
   for(const id of ['dt','ml','features']){
-   const row={name,id,issues:[]};rows.push(row);
+   phase='slide '+id;const row={name,id,issues:[]};rows.push(row);
    try{
     await move(id);
     const active=page.locator('.'+id+'-canvas[data-active="true"]');
@@ -100,10 +105,10 @@ const results=await Promise.all(profiles.map(async ([name,width,height,mode,redu
     row.pass=row.issues.length===0;
    }catch(e){row.pass=false;row.issues.push(String(e));await page.screenshot({path:'qa-results/'+name+'-'+id+'-failure.png'}).catch(()=>{})}
   }
- }catch(e){rows.push({name,pass:false,issues:[String(e)]})}
+ }catch(e){const diagnostic=await frame.evaluate(f=>({dataset:{...f.dataset},visibility:document.visibilityState,focus:document.hasFocus()})).catch(()=>null);rows.push({name,phase,diagnostic,pass:false,issues:[String(e)]});await page.screenshot({path:'qa-results/'+name+'-setup-failure.png'}).catch(()=>{})}
  finally{await page.close()}
- return {name,errors,rows};
-}));
+ results.push({name,errors,rows});
+}
 await browser.close();
 await writeFile('qa-results/report.json',JSON.stringify(results,null,2));
 for(const p of results)for(const r of p.rows)console.log('D48_QA '+JSON.stringify({...r,errors:p.errors}));
