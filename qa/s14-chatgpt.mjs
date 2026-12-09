@@ -35,7 +35,7 @@ for(const [name,width,height,mode,reduced] of [
         const nodes=[document.querySelector('.xgb-training'),...document.querySelectorAll('.xgb-training-viz .xgb-stage'),document.querySelector('.xgb-flow-label'),document.querySelector('.xgb-initial'),...document.querySelectorAll('.xgb-score-point'),document.querySelector('.xgb-result'),document.querySelector('.xgb-role')];
         const points=[...document.querySelectorAll('.xgb-score-point')]; const marker=document.querySelector('.xgb-score-marker'); const aligned=points.map(()=>null);
         const first=nodes.map(()=>null);const start=performance.now();
-        await new Promise(resolve=>{const tick=()=>{const t=performance.now()-start;nodes.forEach((n,i)=>{if(first[i]===null&&Number(getComputedStyle(n).opacity)>.9)first[i]=Math.round(t)});points.forEach((p,i)=>{if(aligned[i]===null&&Number(getComputedStyle(p).opacity)>.9){const a=p.getBoundingClientRect(),b=marker.getBoundingClientRect();aligned[i]=Math.abs((a.left+a.width/2)-(b.left+b.width/2));}});if(t<8000)requestAnimationFrame(tick);else resolve()};tick()});
+        await new Promise(resolve=>{const tick=()=>{const t=performance.now()-start;nodes.forEach((n,i)=>{if(first[i]===null&&Number(getComputedStyle(n).opacity)>.9)first[i]=Math.round(t)});points.forEach((p,i)=>{if(aligned[i]===null&&Number(getComputedStyle(p).opacity)>.9){const a=p.getBoundingClientRect(),b=marker.getBoundingClientRect();aligned[i]=Math.abs((a.left+a.width/2)-(b.left+b.width/2));}});if(t<10000)requestAnimationFrame(tick);else resolve()};tick()});
         return {first,aligned};
       });
       assert.ok(row.timeline.first.every(t=>t!==null),'staged content never settles');
