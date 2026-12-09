@@ -1,7 +1,7 @@
-name: Phase D5 — Performance baseline
+name: Phase D5 — Cinematic performance
 on:
   push:
-    branches: [qa/phase-d5-performance-audit]
+    branches: [qa/phase-d5-cinematic-audit]
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,6 +10,14 @@ jobs:
   audit:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [chatgpt, arena]
+        viewport: [desktop, mobile]
+    env:
+      VARIANT: ${{ matrix.variant }}
+      VIEWPORT: ${{ matrix.viewport }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -53,10 +61,16 @@ jobs:
           const browser=await chromium.launch({headless:true});
           const ids=['opening','team','intro','problem','objectives','architecture','dataset','preprocessing','features','imbalance','ml','dt','rf'];
           const windows={team:4500,intro:5500,problem:5000,objectives:4200,architecture:6500,dataset:3500,preprocessing:6000,features:3300,imbalance:4200,ml:4400,dt:7200,rf:6500};
-          const cases=['chatgpt','arena'].flatMap(v=>[[v,1440,810,1,false],[v,844,390,2,false],[v,1440,810,1,true]]);
+          const desktop=process.env.VIEWPORT==='desktop';
+          const cases=[[process.env.VARIANT,desktop?1440:844,desktop?810:390,desktop?1:2,false]];
+          const browserCdp=await browser.newBrowserCDPSession();
+          async function cpuSnapshot(){
+            const {processInfo}=await browserCdp.send('SystemInfo.getProcessInfo');
+            return new Map(processInfo.map(p=>[p.id,p.cpuTime]));
+          }
           const results=[];
           async function run([v,w,h,cpu,reduced]){
-            const key=[v,w,h,'cpu'+cpu,reduced?'reduced':'motion'].join('-');
+            const key=[v,w,h,'cpu'+cpu,'cinematic'].join('-');
             const row={key,slides:[],errors:[],warnings:[]};
             const p=await browser.newPage({viewport:{width:w,height:h},reducedMotion:reduced?'reduce':'no-preference'});
             const cdp=await p.context().newCDPSession(p);
@@ -82,11 +96,14 @@ jobs:
             async function heap(){await cdp.send('HeapProfiler.collectGarbage');const m=await cdp.send('Performance.getMetrics');const d=Object.fromEntries(m.metrics.map(x=>[x.name,x.value]));return {heapUsed:d.JSHeapUsedSize,heapTotal:d.JSHeapTotalSize,nodes:d.Nodes,documents:d.Documents,listeners:d.JSEventListeners};}
             async function wait(id){await p.waitForFunction(id=>document.querySelector('.frame')?.dataset.slide===id,id,{timeout:20000});await p.waitForFunction(()=>{const f=document.querySelector('.frame');return f.dataset.supervision!=='active'&&f.dataset.motion!=='transition';},null,{timeout:22000});}
             try{
-              const url='http://127.0.0.1:8765/arena-2-preview/'+(v==='arena'?'arena-refined/':'')+'?mode=projector';
+              const url='http://127.0.0.1:8765/arena-2-preview/'+(v==='arena'?'arena-refined/':'')+'?mode=cinematic';
               await p.goto(url,{waitUntil:'load'});await p.locator('.frame').waitFor();
+              await p.waitForFunction(()=>document.querySelector('.frame')?.dataset.displayMode==='cinematic');
+              row.mode=await p.locator('.frame').getAttribute('data-display-mode');
               await p.waitForTimeout(350);
               row.load=await p.evaluate(()=>{const n=performance.getEntriesByType('navigation')[0];const r=performance.getEntriesByType('resource');return {domContentLoadedMs:n.domContentLoadedEventEnd,loadMs:n.loadEventEnd,resources:r.length,transferBytes:r.reduce((a,x)=>a+x.transferSize,0),encodedBytes:r.reduce((a,x)=>a+x.encodedBodySize,0),resourceList:r.map(x=>({name:new URL(x.name).pathname,bytes:x.encodedBodySize,duration:x.duration}))};});
               row.before=await heap();
+              const cpuStart=await cpuSnapshot(), wallStart=performance.now();
               await p.keyboard.press('ArrowRight');
               row.slides.push(await sample(reduced?650:7200));
               await p.waitForFunction(()=>document.querySelector('.frame').dataset.openingState==='complete',null,{timeout:25000});
@@ -96,6 +113,9 @@ jobs:
                 row.slides.push(await sample(reduced?650:windows[id]));
                 await wait(id);
               }
+              const cpuEnd=await cpuSnapshot(), wallSeconds=(performance.now()-wallStart)/1000;
+              const cpuSeconds=[...cpuEnd].reduce((sum,[id,t])=>sum+Math.max(0,t-(cpuStart.get(id)??0)),0);
+              row.cpu={scope:'live Chromium process tree during first slide traversal',wallSeconds,cpuSeconds,oneCorePercent:100*cpuSeconds/wallSeconds};
               row.afterFirstPass=await heap();
               for(let repeat=0;repeat<3;repeat++){
                 for(const id of ['dt','ml','imbalance','features','preprocessing','dataset','architecture','objectives','problem','intro','team']){
@@ -123,13 +143,13 @@ jobs:
           await browser.close();
           await writeFile('qa-results/report.json',JSON.stringify(results,null,2));
           const failed=results.filter(r=>r.errors.length||r.slides.length!==13||!r.final||r.slides.some((s,i)=>s.id!==ids[i]));
-          console.log('D5_SUMMARY '+JSON.stringify({cases:results.length,slideSamples:results.reduce((n,r)=>n+r.slides.length,0),expected:78,failed:failed.map(r=>r.key),warnings:results.map(r=>({key:r.key,warnings:r.warnings})).filter(r=>r.warnings.length)}));
+          console.log('D5_SUMMARY '+JSON.stringify({cases:results.length,slideSamples:results.reduce((n,r)=>n+r.slides.length,0),expected:cases.length*ids.length,failed:failed.map(r=>r.key),warnings:results.map(r=>({key:r.key,warnings:r.warnings})).filter(r=>r.warnings.length)}));
           if(failed.length)process.exitCode=1;
           JS
           node audit.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: phase-d5-performance-evidence
+          name: phase-d5-cinematic-${{ matrix.variant }}-${{ matrix.viewport }}
           path: qa-results/
           retention-days: 14
