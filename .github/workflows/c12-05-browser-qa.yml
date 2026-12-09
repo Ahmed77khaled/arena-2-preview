@@ -1,4 +1,4 @@
-name: C13-02 Random Forest Browser QA
+name: C13-03 Random Forest Browser QA
 on:
   push:
     branches: [qa/c12-05-decision-tree]
@@ -15,15 +15,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: 48275047097
+          run-id: 48277012217
           github-token: ${{ github.token }}
           path: qa-artifact
       - name: Extract and verify exact deployment
         run: |
           mkdir -p qa-site/arena-2-preview qa-results
           tar -xf qa-artifact/artifact.tar -C qa-site/arena-2-preview
-          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "2279ba94cb3b115d36a17cca478207e8e153f198"
-          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "d2b41bd22ed12f87c44aa063abb9ac130c2f57ac"
+          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "d7c9e2383550d91520301249d03f6c5738743e9b"
+          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "7921612dad51823453a86afbbbfb899aae019ca6"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -80,9 +80,25 @@ jobs:
               result.checks.result=l.result.includes('BENIGN')&&l.result.includes('3 of 5 votes');
               result.checks.disclaimer=l.note.includes('not actual X-IDS predictions');
               result.checks.handoff=l.question.includes('What if the next tree could learn from previous mistakes?')&&l.questionVisible;
-              const copy=await page.locator('.slide[data-active="true"] '+(v==='arena'?'.rf-rail':'.rf-explainer')).innerText();
+              const copy=(await page.locator('.slide[data-active="true"] '+(v==='arena'?'.rf-rail':'.rf-explainer')+', .slide[data-active="true"] .rf-comparison').allTextContents()).join(' ');
               result.checks.conciseCopy=['Bootstrap Sampling','Resample rows with replacement.','Random Feature Selection','Random feature subset per split.','Majority Voting','Most votes win here','Advantages','Limitations','Role in X-IDS'].every(t=>copy.includes(t))&&!copy.includes("Why It's More Stable")&&!copy.includes('Ask many trees, then combine their answers');
               result.copy=copy;
+              result.comparison=await page.evaluate(v=>{
+                const s=document.querySelector('.slide[data-active="true"]'), r=e=>e.getBoundingClientRect().toJSON(), get=k=>s.querySelector(k), scale=Math.hypot(get('.rf-viz').getScreenCTM().a,get('.rf-viz').getScreenCTM().b);
+                const a=get('.rf-advantages'), b=get('.rf-limitations'), rail=get(v==='arena'?'.rf-rail':'.rf-explainer'), tally=get(v==='arena'?'.rf-tally':'.rf-voting-panel'), votes=get(v==='arena'?'.rf-chips':'.rf-votes'), q=get('.rf-question');
+                const boxes={advantages:r(a),limitations:r(b),rail:r(rail),tally:r(tally),votes:r(votes),question:r(q),footer:r(document.querySelector('.deck-bar'))};
+                const overlap=(x,y)=>Math.min(x.right,y.right)-Math.max(x.left,y.left)>0.8&&Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)>0.8;
+                const pairs=[]; for(const x of ['advantages','limitations']) for(const y of ['rail','tally','votes','question','footer']) if(overlap(boxes[x],boxes[y]))pairs.push(x+'/'+y);
+                const overflow=[a,b,rail].map(e=>({x:e.scrollWidth-e.clientWidth,y:e.scrollHeight-e.clientHeight}));
+                return {boxes,pairs,overflow,scale,visible:[a,b].every(e=>+getComputedStyle(e).opacity>.98)};
+              },v);
+              const b=result.comparison, z=b.boxes;
+              result.checks.comparisonAlignment=b.visible&&Math.abs(z.advantages.width-z.limitations.width)<1&&Math.abs(z.advantages.top-z.limitations.top)<1&&z.advantages.right<Math.min(...l.trees.map(t=>t.left))&&z.limitations.left>Math.max(...l.trees.map(t=>t.right));
+              result.checks.comparisonClearance=b.pairs.length===0;
+              result.checks.comparisonTextFits=b.overflow.every(o=>o.x<=1&&o.y<=1);
+              result.checks.leafChipGap=l.trees.every(t=>(t.voteTop-t.bottom)/l.scale>=8);
+              result.checks.questionFooter=z.question.bottom<=z.footer.top+1;
+
               await page.screenshot({path:'qa-results/'+key+'-final.png'});
             }catch(e){result.errors.push(String(e));result.actualSlide=await page.locator('.frame').getAttribute('data-slide').catch(()=>null);await page.screenshot({path:'qa-results/'+key+'-failure.png'}).catch(()=>{});}
             finally{await page.close();results.push(result);console.log('C13_RESULT '+JSON.stringify(result));}
@@ -100,6 +116,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: c13-02-browser-results
+          name: c13-03-browser-results
           path: qa-results/
           retention-days: 14
