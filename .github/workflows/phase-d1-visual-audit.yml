@@ -1,4 +1,4 @@
-name: D2 — documented content and visual regression
+name: User refinements — layout and one-second transition QA
 on:
   push:
     branches: [qa/phase-d1-visual-audit]
@@ -15,15 +15,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: 48289995852
+          run-id: 48294548420
           github-token: ${{ github.token }}
           path: qa-artifact
       - name: Verify frozen C13-05 sources
         run: |
           mkdir -p qa-site/arena-2-preview qa-results
           tar -xf qa-artifact/artifact.tar -C qa-site/arena-2-preview
-          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "6af166cb9a2532cf1c1b4c150e01669122d56b13"
-          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "b12f6aadf7d1459afcecac56da5e6ab545fb9cef"
+          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "ead8fcbf29a599b5f2c1d8f3bad4ed94b41b444f"
+          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "9b663566aab84c6f7745eb69622c04d2a1a4dae8"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -76,8 +76,27 @@ jobs:
                   const start=pt(625,590),turn=pt(1242,590),end=pt(1242,506);
                   mlGeometry={footerGap:footer.top-Math.max(baseline.bottom,q.bottom,take.bottom),labelGap:Math.min(take.top,q.top)-label.bottom,modelGap:turn.y-Math.max(...models.map(b=>b.bottom)),startErrorX:Math.abs(start.x-test.right),startErrorY:Math.abs(start.y-(test.top+test.bottom)/2),endError:Math.abs(end.y-ev.bottom),endInside:end.x>ev.left&&end.x<ev.right,transform:getComputedStyle(ml).transform,scale:Math.hypot(ml.getScreenCTM().a,ml.getScreenCTM().b),routes:[...s.querySelectorAll('.ml-b-wire[data-kind="test"]')].map(e=>e.getAttribute('d'))};
                 }
+                const rect=e=>e?.getBoundingClientRect().toJSON()||null;
+                const boxes=Object.fromEntries(['.obj-takeaway','.fx-policy','.dt-advantages','.dt-limitations','.dt-decision-name','.dt-class','.dt-question','.rf-advantages','.rf-limitations','.rf-votes','.rf-chips','.rf-voting-panel','.rf-tally','.rf-question','.rf-demo-note','.rf-disclaimer','.rf-narration'].map(k=>[k,rect(s.querySelector(k))]));
+                const overlap=(a,b)=>a&&b&&Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+                const checks={};
+                for(const k of ['.obj-takeaway','.fx-policy'])if(boxes[k]){
+                  const b=boxes[k];checks[k+'Centered']=Math.abs((b.left+b.right-frame.left-frame.right)/2)<2&&getComputedStyle(s.querySelector(k)).textAlign==='center';
+                  checks[k+'FooterClear']=b.bottom<=footer.top+1;
+                }
+                if(boxes['.dt-advantages']){
+                  const a=boxes['.dt-advantages'],b=boxes['.dt-limitations'],d=boxes['.dt-decision-name'];
+                  checks.dtOrder=d.bottom<a.top&&a.left<d.left&&b.top>d.top;
+                  checks.dtClear=!overlap(a,d)&&!overlap(b,boxes['.dt-class'])&&!overlap(a,boxes['.dt-question'])&&!overlap(b,boxes['.dt-question']);
+                }
+                if(boxes['.rf-advantages']){
+                  const a=boxes['.rf-advantages'],b=boxes['.rf-limitations'],t=boxes['.rf-voting-panel']||boxes['.rf-tally'];
+                  checks.rfLower=Math.abs(a.top-b.top)<2&&a.top>frame.top+frame.height*.52&&Math.abs(a.top-t.top)<frame.height*.12;
+                  checks.rfClear=[a,b].every(x=>['.rf-votes','.rf-chips','.rf-voting-panel','.rf-tally','.rf-question','.rf-demo-note','.rf-disclaimer','.rf-narration'].every(k=>!overlap(x,boxes[k])));
+                }
+                const names=[...s.querySelectorAll('.member-body h3')].map(e=>e.textContent.trim());
                 const brokenImages=[...s.querySelectorAll('img')].filter(e=>!e.complete||e.naturalWidth===0).map(e=>e.getAttribute('src'));
-                return {copy:s.textContent.replace(/\s+/g,' ').trim(),brandCount:document.querySelectorAll('header .brand').length,active:f.dataset.slide,mode:f.dataset.displayMode,headings,frame:frame.toJSON(),candidates,brokenImages,mlGeometry};
+                return {copy:s.textContent.replace(/\s+/g,' ').trim(),brandCount:document.querySelectorAll('header .brand').length,active:f.dataset.slide,mode:f.dataset.displayMode,headings,frame:frame.toJSON(),candidates,brokenImages,mlGeometry,boxes,checks,names};
               });
               await p.screenshot({path:'qa-results/'+key+'-'+String(n).padStart(2,'0')+'-'+id+'.png'});
               row.slides.push({n,id,...info});
@@ -98,14 +117,36 @@ jobs:
             finally{await p.close();results.push(row);console.log('D1_RESULT '+JSON.stringify({key,slides:row.slides.length,errors:row.errors,ml:row.slides.find(s=>s.id==='ml')?.mlGeometry,findings:row.slides.filter(s=>s.candidates.length||s.brokenImages.length).map(s=>({id:s.id,candidates:s.candidates,brokenImages:s.brokenImages}))}));}
           }
           for(let i=0;i<cases.length;i+=2)await Promise.all(cases.slice(i,i+2).map(run));
-          await browser.close();await writeFile('qa-results/report.json',JSON.stringify(results,null,2));
+          const timings=[];
+          for(const v of ['chatgpt','arena']){
+            const p=await browser.newPage({viewport:{width:1440,height:810},reducedMotion:'no-preference'});
+            try{
+              await p.goto('http://127.0.0.1:8765/arena-2-preview/'+(v==='arena'?'arena-refined/':'')+'?mode=projector');
+              await p.locator('.frame').waitFor({state:'attached'});await p.keyboard.press('Space');
+              await p.waitForFunction(()=>document.querySelector('.frame')?.dataset.openingState==='complete',null,{timeout:20000});
+              for(const id of ids.slice(0,4)){
+                await p.waitForTimeout(200);await p.keyboard.press('ArrowRight');
+                await p.waitForFunction(id=>document.querySelector('.frame')?.dataset.slide===id,id,{timeout:18000});
+                await p.waitForFunction(()=>document.querySelector('.frame')?.dataset.motion==='focus',null,{timeout:10000});
+                if(v==='chatgpt'&&id==='team')await p.waitForFunction(()=>document.querySelector('.frame')?.dataset.supervision==='idle',null,{timeout:18000});
+              }
+              await p.evaluate(()=>{const f=document.querySelector('.frame');window.__handoff={};const obs=new MutationObserver(()=>{if(f.dataset.slide==='architecture'&&f.dataset.motion==='transition'&&!window.__handoff.start)window.__handoff.start=performance.now();if(window.__handoff.start&&f.dataset.motion==='focus'&&!window.__handoff.end){window.__handoff.end=performance.now();obs.disconnect();}});obs.observe(f,{attributes:true,attributeFilter:['data-slide','data-motion']});});
+              await p.keyboard.press('ArrowRight');
+              await p.waitForFunction(()=>window.__handoff?.end,null,{timeout:10000});
+              const t=await p.evaluate(()=>({duration:window.__handoff.end-window.__handoff.start,morph:document.querySelector('.frame').dataset.architectureMorph,rate:getComputedStyle(document.querySelector('.arch-slide')).getPropertyValue('--arch-handoff').trim()}));
+              timings.push({v,...t,pass:t.duration>=850&&t.duration<=1250&&t.morph==='true'});
+            }catch(e){timings.push({v,pass:false,error:String(e)});}
+            finally{await p.close();}
+          }
+          console.log('HANDOFF_SUMMARY '+JSON.stringify(timings));
+          await browser.close();await writeFile('qa-results/report.json',JSON.stringify({results,timings},null,2));
           const captured=results.reduce((n,r)=>n+r.slides.length,0);
           console.log('D1_SUMMARY '+JSON.stringify({cases:results.length,captured,expected:78,errors:results.flatMap(r=>r.errors),candidateSlides:results.reduce((n,r)=>n+r.slides.filter(s=>s.candidates.length).length,0)}));
           const mlFailed=results.filter(r=>{const g=r.slides.find(s=>s.id==='ml')?.mlGeometry;return !g||g.footerGap<2||g.labelGap< -1||g.modelGap<=5*g.scale||g.startErrorX>2||g.startErrorY>2||!g.endInside||g.endError>8*g.scale+1||!g.routes.includes('M625 590H1242V506');});
           console.log('D1F01_SUMMARY '+JSON.stringify({cases:results.length,failed:mlFailed.map(r=>r.key)}));
           const contentFailed=results.filter(r=>{
             const copy=id=>r.slides.find(s=>s.id===id)?.copy||'';
-            return !copy('team').includes('Aya Ahmed Mosleh')||copy('team').includes('Aya Nofal')||
+            return !copy('team').includes('Aya Mosleh')||copy('team').includes('Aya Nofal')||
               (r.key.startsWith('arena')&&!copy('intro').includes('groups related packets between endpoints over time'))||
               !copy('architecture').includes('Feature Preparation')||
               !copy('dataset').includes('Enhanced CIC-IDS2017')||
@@ -114,12 +155,15 @@ jobs:
               r.slides.some(s=>s.brandCount!==0);
           });
           console.log('D2_SUMMARY '+JSON.stringify({cases:results.length,failed:contentFailed.map(r=>r.key),captured}));
-          if(captured!==78||contentFailed.length||mlFailed.length||results.some(r=>r.errors.length||r.slides.some(s=>s.brokenImages.length)))process.exitCode=1;
+          const visualFailed=results.flatMap(r=>r.slides.flatMap(s=>Object.entries(s.checks||{}).filter(([,ok])=>!ok).map(([check])=>({key:r.key,id:s.id,check,boxes:s.boxes}))));
+          const namesFailed=results.filter(r=>{const s=r.slides.find(s=>s.id==='team');return !s||s.names.join('|')!=='Abdul Rahman Nasr|Ahmed Elfalah|Amr Elrefaiy|Amr Elmowafy|Aya Mosleh';});
+          console.log('REFINEMENT_SUMMARY '+JSON.stringify({cases:results.length,visualFailed,namesFailed:namesFailed.map(r=>r.key)}));
+          if(timings.some(t=>!t.pass)||captured!==78||visualFailed.length||namesFailed.length||contentFailed.length||mlFailed.length||results.some(r=>r.errors.length||r.slides.some(s=>s.brokenImages.length)))process.exitCode=1;
           JS
           node audit.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: d2-content-visual-evidence
+          name: refinement-visual-evidence
           path: qa-results/
           retention-days: 14
