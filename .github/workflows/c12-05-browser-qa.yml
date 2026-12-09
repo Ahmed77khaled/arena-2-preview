@@ -1,4 +1,4 @@
-name: C13-03 Random Forest Browser QA
+name: C13-04 Random Forest Browser QA
 on:
   push:
     branches: [qa/c12-05-decision-tree]
@@ -15,15 +15,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: 48277957813
+          run-id: 48278976573
           github-token: ${{ github.token }}
           path: qa-artifact
       - name: Extract and verify exact deployment
         run: |
           mkdir -p qa-site/arena-2-preview qa-results
           tar -xf qa-artifact/artifact.tar -C qa-site/arena-2-preview
-          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "d7c9e2383550d91520301249d03f6c5738743e9b"
-          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "bce88e6f9ab718a9dbc98eb502fe62083567765d"
+          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "7f661e8b1c4be99ea23e1c9d24ce28b4be95699a"
+          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "645f690fd1c4d68734a7a25987e40b1503c7118f"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -58,7 +58,34 @@ jobs:
                 if(v==='chatgpt'&&id==='team')await page.waitForFunction(()=>document.querySelector('.frame')?.dataset.supervision==='idle',null,{timeout:18000});
               }
               if(motion){
-                await page.waitForFunction(()=>+getComputedStyle(document.querySelector('.slide[data-active="true"] .rf-question')).opacity>.99,null,{timeout:15000});
+                result.motion=await page.evaluate(async v=>{
+                  const s=document.querySelector('.slide[data-active="true"]');
+                  const votes=[...s.querySelectorAll(v==='arena'?'.rf-chip':'.rf-vote')];
+                  const meter=[...s.querySelectorAll(v==='arena'?'.rf-meter span':'.rf-voting-meter span')];
+                  const tally=s.querySelector(v==='arena'?'.rf-result':'.rf-voting-result'), q=s.querySelector('.rf-question');
+                  const opacity=e=>+getComputedStyle(e).opacity, scaleY=e=>{const t=getComputedStyle(e).transform;return t==='none'?1:new DOMMatrixReadOnly(t).d;};
+                  const t0=performance.now(), events={}, sample=[];
+                  const record=(k,yes,t)=>{if(yes&&events[k]===undefined)events[k]=t;};
+                  while(performance.now()-t0<15000){
+                    await new Promise(r=>requestAnimationFrame(r));
+                    const t=performance.now()-t0, vo=votes.map(opacity), me=meter.map(opacity), sy=meter.map(scaleY), ro=opacity(tally), qo=opacity(q);
+                    const full=me.every((o,i)=>o>.98&&sy[i]>.98);
+                    vo.forEach((o,i)=>record('vote'+i,o>.5,t));
+                    me.forEach((o,i)=>record('meter'+i,o>.5,t));
+                    record('allVotes',vo.every(o=>o>.98),t);
+                    record('meterFull',full,t);record('resultStart',ro>.02,t);record('resultFull',ro>.98,t);record('questionStart',qo>.02,t);record('questionFull',qo>.98,t);
+                    if(sample.length===0||t-sample.at(-1).t>100)sample.push({t,vo,me,sy,ro,qo});
+                    if(qo>.99&&ro>.99)break;
+                  }
+                  return {events,sample,rate:tally.getAnimations().map(a=>a.playbackRate)};
+                },v);
+                const e=result.motion.events;
+                result.checks.voteOrder=[0,1,2,3,4].every(i=>Number.isFinite(e['vote'+i])&&(i===0||e['vote'+i]>e['vote'+(i-1)]));
+                result.checks.meterOrder=[0,1,2,3,4].every(i=>Number.isFinite(e['meter'+i])&&(i===0||e['meter'+i]>e['meter'+(i-1)]));
+                result.checks.votesBeforeMeter=e.allVotes<=e.meter0;
+                result.checks.resultAfterMeter=e.meterFull<=e.resultStart;
+                result.checks.resultBeforeQuestion=e.resultFull<=e.questionStart;
+                result.checks.motionCompleted=Number.isFinite(e.questionFull)&&Number.isFinite(e.resultFull);
               }
               await page.waitForTimeout(350);
               result.layout=await page.evaluate(v=>{
@@ -98,6 +125,7 @@ jobs:
               result.checks.comparisonTextFits=b.overflow.every(o=>o.x<=1&&o.y<=1);
               result.checks.leafChipGap=l.trees.every(t=>(t.voteTop-t.bottom)/l.scale>=8);
               result.checks.questionFooter=z.question.bottom<=z.footer.top+1;
+              result.checks.finalResultVisible=await page.locator('.slide[data-active="true"] '+(v==='arena'?'.rf-result':'.rf-voting-result')).evaluate(e=>+getComputedStyle(e).opacity>.98);
 
               await page.screenshot({path:'qa-results/'+key+'-final.png'});
             }catch(e){result.errors.push(String(e));result.actualSlide=await page.locator('.frame').getAttribute('data-slide').catch(()=>null);await page.screenshot({path:'qa-results/'+key+'-failure.png'}).catch(()=>{});}
@@ -116,6 +144,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: c13-03-browser-results
+          name: c13-04-browser-results
           path: qa-results/
           retention-days: 14
