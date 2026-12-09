@@ -15,7 +15,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: 48277012217
+          run-id: 48277957813
           github-token: ${{ github.token }}
           path: qa-artifact
       - name: Extract and verify exact deployment
@@ -23,7 +23,7 @@ jobs:
           mkdir -p qa-site/arena-2-preview qa-results
           tar -xf qa-artifact/artifact.tar -C qa-site/arena-2-preview
           test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "d7c9e2383550d91520301249d03f6c5738743e9b"
-          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "7921612dad51823453a86afbbbfb899aae019ca6"
+          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "bce88e6f9ab718a9dbc98eb502fe62083567765d"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
