@@ -1,0 +1,116 @@
+name: C12-05 Decision Tree Browser QA
+on:
+  push:
+    branches: [qa/c12-05-decision-tree]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  visual-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-pages
+          run-id: 48266402463
+          github-token: ${{ github.token }}
+          path: qa-artifact
+      - name: Extract and verify exact deployment
+        run: |
+          mkdir -p qa-site/arena-2-preview qa-results
+          tar -xf qa-artifact/artifact.tar -C qa-site/arena-2-preview
+          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "c09ac186552c93931eb0dfda7b8c61d1cb0a00a4"
+          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "b789fa20fc30ae5aae19ce00c1c432d635c79bf9"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          npx playwright install chromium
+      - name: S12 QA
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory qa-site > /tmp/c12-server.log 2>&1 &
+          cat > c12-qa.mjs <<'JS'
+          import { chromium } from 'playwright';
+          import { writeFile } from 'node:fs/promises';
+          const browser=await chromium.launch({headless:true});
+          const ids=['team','intro','problem','objectives','architecture','dataset','preprocessing','features','imbalance','ml','dt'];
+          const results=[];
+          async function run(v,w,h,mode,motion){
+            const key=[v,w,h,mode,motion].join('-'), result={key,errors:[],checks:{},overlaps:[]};
+            const page=await browser.newPage({viewport:{width:w,height:h},reducedMotion:motion?'no-preference':'reduce'});
+            page.on('pageerror',e=>result.errors.push(String(e)));
+            try{
+              await page.goto('http://127.0.0.1:8765/arena-2-preview/'+(v==='arena'?'arena-refined/':'')+'?mode='+mode);
+              await page.locator('.frame').waitFor({state:'attached'});
+              await page.keyboard.press('Space');
+              await page.waitForFunction(()=>document.querySelector('.frame')?.dataset.openingState==='complete',null,{timeout:20000});
+              for(const id of ids){
+                await page.keyboard.press('ArrowRight');
+                await page.waitForFunction(id=>document.querySelector('.frame')?.dataset.slide===id,id,{timeout:18000});
+                if(v==='chatgpt'&&id==='team')await page.waitForFunction(()=>document.querySelector('.frame')?.dataset.supervision==='idle',null,{timeout:18000});
+              }
+              if(motion){
+                const read=()=>page.evaluate(()=>{
+                  const a=document.querySelector('.slide[data-active="true"]'),p=a.querySelector('.dt-packet'),s=getComputedStyle(p),an=p.getAnimations().find(x=>x.animationName==='dt-flow');
+                  return {time:an?.currentTime,rate:an?.playbackRate,dist:parseFloat(s.offsetDistance),opacity:+s.opacity,path:s.offsetPath,question:+getComputedStyle(a.querySelector('.dt-question')).opacity,result:+getComputedStyle(a.querySelector('.dt-class')).opacity};
+                });
+                const samples=[];
+                for(let i=0;i<95;i++){
+                  const x=await read();samples.push(x);
+                  if(x.opacity>.6 && !result.packetShot){result.packetShot=true;await page.screenshot({path:'qa-results/'+key+'-packet.png'});}
+                  if(x.question>.99 && x.result>.99)break;
+                  await page.waitForTimeout(120);
+                }
+                result.motion={visible:samples.some(x=>x.opacity>.5),progress:Math.max(...samples.filter(x=>x.opacity>.1).map(x=>x.dist)),path:samples.find(x=>x.path)?.path,final:samples.at(-1),resultBeforeQuestion:samples.some(x=>x.result>.5&&x.question<.5)};
+                result.checks.packetMotion=result.motion.visible&&result.motion.progress>70&&result.motion.path?.includes('720')&&result.motion.path?.includes('1170');
+                result.checks.resultBeforeQuestion=result.motion.resultBeforeQuestion;
+                result.checks.finalReveal=result.motion.final.question>.99&&result.motion.final.result>.99;
+              }
+              await page.waitForTimeout(300);
+              const layout=await page.evaluate(()=>{
+                const a=document.querySelector('.slide[data-active="true"]'),f=document.querySelector('.frame'),q=s=>a.querySelector(s),box=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
+                const root=q('.dt-node-root circle'), names=['.deck-subtitle','.dt-advantages','.dt-limitations','.dt-decision-name','.dt-decision-detail','.dt-class','.dt-question','.deck-bar'], boxes=Object.fromEntries(names.filter(s=>q(s)).map(s=>[s,box(q(s))]));
+                const overlap=(x,y)=>x&&y&&Math.min(x.right,y.right)-Math.max(x.left,y.left)>2&&Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)>2;
+                const overlaps=[];
+                for(const x of ['.dt-advantages','.dt-limitations','.dt-decision-name','.dt-decision-detail','.dt-class','.dt-question'])for(const y of names)if(x!==y&&overlap(boxes[x],boxes[y])&&!overlaps.some(p=>p[0]===y&&p[1]===x))overlaps.push([x,y]);
+                const frame=box(f),r=box(root);
+                return {boxes,overlaps,rootError:Math.abs((r.left+r.right-frame.left-frame.right)/2),subtitleClear:boxes['.dt-advantages'].top>=boxes['.deck-subtitle'].bottom-2&&boxes['.dt-limitations'].top>=boxes['.deck-subtitle'].bottom-2,twoLines:boxes['.dt-decision-detail'].top>=boxes['.dt-decision-name'].bottom-2,question:q('.dt-question').textContent.trim(),illustrative:q('.dt-class').textContent.trim(),oldCopy:!!q('.dt-def,.dt-role'),footerClear:!overlap(boxes['.dt-question'],boxes['.deck-bar'])};
+              });
+              result.layout=layout;result.overlaps=layout.overlaps;
+              result.checks.center=layout.rootError<3;
+              result.checks.subtitleClear=layout.subtitleClear;
+              result.checks.twoLines=layout.twoLines;
+              result.checks.copy=!layout.oldCopy&&layout.question==="What if one tree isn't enough?"&&layout.illustrative.includes('not an actual model prediction');
+              result.checks.noTextOverlap=layout.overlaps.length===0;
+              result.checks.footerClear=layout.footerClear;
+              await page.screenshot({path:'qa-results/'+key+'-final.png'});
+              await page.keyboard.press('ArrowRight');
+              await page.waitForFunction(()=>document.querySelector('.frame')?.dataset.slide==='rf',null,{timeout:12000});
+              result.checks.handoff=true;
+              await page.keyboard.press('ArrowLeft');
+              await page.waitForFunction(()=>document.querySelector('.frame')?.dataset.slide==='dt',null,{timeout:12000});
+              result.checks.back=true;
+            }catch(e){result.errors.push(String(e));}
+            finally{await page.close();results.push(result);console.log('C12_RESULT '+JSON.stringify(result));}
+          }
+          const cases=[];
+          for(const v of ['chatgpt','arena']){
+            cases.push([v,1440,810,'projector',true],[v,1440,810,'projector',false],[v,1280,720,'cinematic',false],[v,844,390,'projector',false]);
+          }
+          for(let i=0;i<cases.length;i+=2)await Promise.all(cases.slice(i,i+2).map(c=>run(...c)));
+          await browser.close();await writeFile('qa-results/report.json',JSON.stringify(results,null,2));
+          const failed=results.filter(r=>r.errors.length||Object.values(r.checks).some(x=>x!==true));
+          console.log('C12_SUMMARY '+JSON.stringify({cases:results.length,failed:failed.map(r=>r.key)}));if(failed.length)process.exitCode=1;
+          JS
+          node c12-qa.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c12-05-browser-results
+          path: qa-results/
+          retention-days: 14
