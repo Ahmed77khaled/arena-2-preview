@@ -1,4 +1,4 @@
-name: C12-05 Decision Tree Browser QA
+name: C13-01 Random Forest Browser QA
 on:
   push:
     branches: [qa/c12-05-decision-tree]
@@ -15,15 +15,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: 48271440912
+          run-id: 48272855993
           github-token: ${{ github.token }}
           path: qa-artifact
       - name: Extract and verify exact deployment
         run: |
           mkdir -p qa-site/arena-2-preview qa-results
           tar -xf qa-artifact/artifact.tar -C qa-site/arena-2-preview
-          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "598bab6afc48bb6e7363e0c0010db0fe1f5d4759"
-          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "279cc3842bb47b819bd3cd9becd0203fba5cd884"
+          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "c3dfad22538f52b84861c3e244d85900f685544f"
+          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "2c80f76f5d1eb661dc931d974e645d33c8048caf"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -31,17 +31,17 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.51.1
           npx playwright install --with-deps chromium
-      - name: S12 QA
+      - name: S13 QA
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 --directory qa-site > /tmp/c12-server.log 2>&1 &
           cat > c12-qa.mjs <<'JS'
           import { chromium } from 'playwright';
           import { writeFile } from 'node:fs/promises';
           const browser=await chromium.launch({headless:true});
-          const ids=['team','intro','problem','objectives','architecture','dataset','preprocessing','features','imbalance','ml','dt'];
+          const ids=['team','intro','problem','objectives','architecture','dataset','preprocessing','features','imbalance','ml','dt','rf'];
           const results=[];
           async function run(v,w,h,mode,motion){
-            const key=[v,w,h,mode,motion].join('-'), result={key,errors:[],checks:{},overlaps:[]};
+            const key=[v,w,h,mode,motion].join('-'), result={key,errors:[],checks:{}};
             const page=await browser.newPage({viewport:{width:w,height:h},reducedMotion:motion?'no-preference':'reduce'});
             page.on('pageerror',e=>result.errors.push(String(e)));
             try{
@@ -50,58 +50,39 @@ jobs:
               await page.keyboard.press('Space');
               await page.waitForFunction(()=>document.querySelector('.frame')?.dataset.openingState==='complete',null,{timeout:20000});
               for(const id of ids){
-                await page.waitForTimeout(180);
                 result.navigationTarget=id;
-                result.navigationFrom=await page.locator('.frame').getAttribute('data-slide');
+                await page.waitForTimeout(180);
                 await page.keyboard.press('ArrowRight');
                 await page.waitForFunction(id=>document.querySelector('.frame')?.dataset.slide===id,id,{timeout:18000});
                 if(motion)await page.waitForFunction(()=>document.querySelector('.frame')?.dataset.motion==='focus',null,{timeout:10000});
-                console.log('C12_NAV '+JSON.stringify({key,from:result.navigationFrom,to:id}));
                 if(v==='chatgpt'&&id==='team')await page.waitForFunction(()=>document.querySelector('.frame')?.dataset.supervision==='idle',null,{timeout:18000});
               }
               if(motion){
-                const read=()=>page.evaluate(()=>{
-                  const a=document.querySelector('.slide[data-active="true"]'),p=a.querySelector('.dt-packet'),s=getComputedStyle(p),an=p.getAnimations().find(x=>x.animationName==='dt-flow');
-                  return {time:an?.currentTime,rate:an?.playbackRate,dist:parseFloat(s.offsetDistance),opacity:+s.opacity,path:s.offsetPath,question:+getComputedStyle(a.querySelector('.dt-question')).opacity,result:+getComputedStyle(a.querySelector('.dt-class')).opacity};
-                });
-                const samples=[];
-                for(let i=0;i<95;i++){
-                  const x=await read();samples.push(x);
-                  if(x.opacity>.6 && !result.packetShot){result.packetShot=true;await page.screenshot({path:'qa-results/'+key+'-packet.png'});}
-                  if(x.question>.99 && x.result>.99)break;
-                  await page.waitForTimeout(120);
-                }
-                result.motion={visible:samples.some(x=>x.opacity>.5),progress:Math.max(...samples.filter(x=>x.opacity>.1).map(x=>x.dist)),path:samples.find(x=>x.path)?.path,final:samples.at(-1),resultBeforeQuestion:samples.some(x=>x.result>.5&&x.question<.5)};
-                result.checks.packetMotion=result.motion.visible&&result.motion.progress>70&&result.motion.path?.includes('720')&&result.motion.path?.includes('1170');
-                result.checks.resultBeforeQuestion=result.motion.resultBeforeQuestion;
-                result.checks.finalReveal=result.motion.final.question>.99&&result.motion.final.result>.99;
+                await page.waitForFunction(()=>+getComputedStyle(document.querySelector('.slide[data-active="true"] .rf-question')).opacity>.99,null,{timeout:15000});
               }
-              await page.waitForTimeout(300);
-              const layout=await page.evaluate(()=>{
-                const a=document.querySelector('.slide[data-active="true"]'),f=document.querySelector('.frame'),q=s=>a.querySelector(s),box=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
-                const root=q('.dt-node-root circle'), names=['.deck-subtitle','.dt-advantages','.dt-limitations','.dt-decision-name','.dt-decision-detail','.dt-class','.dt-question','.deck-bar'], boxes=Object.fromEntries(names.filter(s=>q(s)).map(s=>[s,box(q(s))]));
-                const overlap=(x,y)=>x&&y&&Math.min(x.right,y.right)-Math.max(x.left,y.left)>2&&Math.min(x.bottom,y.bottom)-Math.max(x.top,y.top)>2;
-                const overlaps=[];
-                for(const x of ['.dt-advantages','.dt-limitations','.dt-decision-name','.dt-decision-detail','.dt-class','.dt-question'])for(const y of names)if(x!==y&&overlap(boxes[x],boxes[y])&&!overlaps.some(p=>p[0]===y&&p[1]===x))overlaps.push([x,y]);
-                const frame=box(f),r=box(root);
-                return {boxes,overlaps,rootError:Math.abs((r.left+r.right-frame.left-frame.right)/2),subtitleClear:boxes['.dt-advantages'].top>=boxes['.deck-subtitle'].bottom-2&&boxes['.dt-limitations'].top>=boxes['.deck-subtitle'].bottom-2,twoLines:boxes['.dt-decision-detail'].top>=boxes['.dt-decision-name'].bottom-2,question:q('.dt-question').textContent.trim(),illustrative:q('.dt-class').textContent.trim(),oldCopy:!!q('.dt-def,.dt-role'),footerClear:!overlap(boxes['.dt-question'],boxes['.deck-bar'])};
-              });
-              result.layout=layout;result.overlaps=layout.overlaps;
-              result.checks.center=layout.rootError<3;
-              result.checks.subtitleClear=layout.subtitleClear;
-              result.checks.twoLines=layout.twoLines;
-              result.checks.copy=!layout.oldCopy&&layout.question==="What if one tree isn't enough?"&&layout.illustrative.includes('not an actual model prediction');
-              result.checks.noTextOverlap=layout.overlaps.length===0;
-              result.checks.footerClear=layout.footerClear;
+              await page.waitForTimeout(350);
+              result.layout=await page.evaluate(v=>{
+                const s=document.querySelector('.slide[data-active="true"]'), f=document.querySelector('.frame'), rect=e=>e.getBoundingClientRect(), scale=rect(f).width/1440;
+                const trees=[...s.querySelectorAll('.rf-tree')], votes=[...s.querySelectorAll(v==='arena'?'.rf-chip':'.rf-vote')], tally=s.querySelector(v==='arena'?'.rf-result':'.rf-voting-result'), note=s.querySelector('.rf-demo-note'), q=s.querySelector('.rf-question');
+                const data=trees.map((t,i)=>{
+                  const leaves=[...t.querySelectorAll('.rf-leaf')], boxes=leaves.map(rect), centers=boxes.map(b=>(b.left+b.right)/2), card=rect(votes[i]), left=Math.min(...boxes.map(b=>b.left)),right=Math.max(...boxes.map(b=>b.right)),bottom=Math.max(...boxes.map(b=>b.bottom));
+                  return {leaves:leaves.length,span:(Math.max(...centers)-Math.min(...centers))/scale,left,right,bottom,voteTop:card.top,alignment:Math.abs((left+right-card.left-card.right)/2)/scale};
+                });
+                return {trees:data,votes:votes.map(e=>e.dataset.label),visibleVotes:votes.every(e=>+getComputedStyle(e).opacity>.98),result:tally.textContent.trim(),question:q.textContent.trim(),note:note.textContent.trim(),questionVisible:+getComputedStyle(q).opacity>.98,scale};
+              },v);
+              const l=result.layout;
+              result.checks.fiveTrees=l.trees.length===5&&l.trees.every(t=>t.leaves===4);
+              result.checks.enlarged=l.trees.every(t=>Math.abs(t.span-(v==='arena'?128:140))<2);
+              result.checks.separated=l.trees.every((t,i)=>i===0||t.left>l.trees[i-1].right);
+              result.checks.voteClearance=l.trees.every(t=>t.voteTop-t.bottom>0);
+              result.checks.voteRegistration=l.trees.every(t=>t.alignment<5);
+              result.checks.votes=l.votes.join(',')==='BENIGN,ATTACK,BENIGN,ATTACK,BENIGN'&&l.visibleVotes;
+              result.checks.result=l.result.includes('BENIGN')&&l.result.includes('3 of 5 votes');
+              result.checks.disclaimer=l.note.includes('not actual X-IDS predictions');
+              result.checks.handoff=l.question.includes('What if the next tree could learn from previous mistakes?')&&l.questionVisible;
               await page.screenshot({path:'qa-results/'+key+'-final.png'});
-              await page.keyboard.press('ArrowRight');
-              await page.waitForFunction(()=>document.querySelector('.frame')?.dataset.slide==='rf',null,{timeout:12000});
-              result.checks.handoff=true;
-              await page.keyboard.press('ArrowLeft');
-              await page.waitForFunction(()=>document.querySelector('.frame')?.dataset.slide==='dt',null,{timeout:12000});
-              result.checks.back=true;
             }catch(e){result.errors.push(String(e));result.actualSlide=await page.locator('.frame').getAttribute('data-slide').catch(()=>null);await page.screenshot({path:'qa-results/'+key+'-failure.png'}).catch(()=>{});}
-            finally{await page.close();results.push(result);console.log('C12_RESULT '+JSON.stringify(result));}
+            finally{await page.close();results.push(result);console.log('C13_RESULT '+JSON.stringify(result));}
           }
           const cases=[];
           for(const v of ['chatgpt','arena']){
@@ -110,12 +91,12 @@ jobs:
           for(let i=0;i<cases.length;i+=2)await Promise.all(cases.slice(i,i+2).map(c=>run(...c)));
           await browser.close();await writeFile('qa-results/report.json',JSON.stringify(results,null,2));
           const failed=results.filter(r=>r.errors.length||Object.values(r.checks).some(x=>x!==true));
-          console.log('C12_SUMMARY '+JSON.stringify({cases:results.length,failed:failed.map(r=>r.key)}));if(failed.length)process.exitCode=1;
+          console.log('C13_SUMMARY '+JSON.stringify({cases:results.length,failed:failed.map(r=>r.key)}));if(failed.length)process.exitCode=1;
           JS
           node c12-qa.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: c12-05-browser-results
+          name: c13-01-browser-results
           path: qa-results/
           retention-days: 14
