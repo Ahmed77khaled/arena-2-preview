@@ -164,3 +164,5 @@ Arena S14 final refinement imported with exact original four-commit history: `ae
 Arena S14 exact targeted correction `11ffeb5` imported; deploy and browser acceptance tracked separately. ChatGPT unchanged `ec6c663`.
 
 ChatGPT S14 synchronized tree-to-score composition `f2a0998` following approved visual concept. Arena unchanged `11ffeb5`.
+
+ChatGPT S14: exact Codex mobile footer correction `fb0f51b` independently verified (6/6 browser, 68/68 code). Arena unchanged.
