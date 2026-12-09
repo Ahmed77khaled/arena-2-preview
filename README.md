@@ -158,3 +158,5 @@ ChatGPT S14 From Error to Detection story pass `47642e3`; Arena source unchanged
 ChatGPT S14 audience simplification `dfcf894`: three short story beats, reduced copy, preserved score animation and accessibility. Arena independent revision pending.
 
 S14 ChatGPT desktop training label clearance correction `ec6c663`; scoped retry pending.
+
+Arena S14 final refinement imported with exact original four-commit history: `aed5415`. ChatGPT remains `ec6c663`. Browser review is required before approval.
