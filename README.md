@@ -144,3 +144,5 @@ User refinement — short display names, centered S05/S09 takeaway, one-second S
 Retry latest user refinements with exact one-second morph timing guard: ChatGPT `ead8fcb`, Arena `9b66356`.
 
 Arena S05 mobile footer clearance correction; ChatGPT `ead8fcb` unchanged, Arena `adaf9a0`. Actual architecture handoff measured 976/990ms in previous QA.
+
+S14 ChatGPT only — XGBoost sequential additive-score scene `51cba42`; Arena Refined remains `adaf9a0` pending independent Arena implementation. Browser acceptance pending.
