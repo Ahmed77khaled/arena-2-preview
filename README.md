@@ -150,3 +150,5 @@ S14 ChatGPT only — XGBoost sequential additive-score scene `51cba42`; Arena Re
 S14 ChatGPT mobile role-strip clearance correction `809a823`; Arena unchanged.
 
 S14 ChatGPT progressive error correction redesign `11aceb2`: open sequential tree diagram, animated additive score indicator; Arena remains independent. Targeted browser QA required.
+
+Arena S14 exact bundle import `b7a68d0`; ChatGPT unchanged `11aceb2`. Include Arena S14 static tests; browser QA pending.
