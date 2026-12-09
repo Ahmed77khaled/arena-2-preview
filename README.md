@@ -160,3 +160,5 @@ ChatGPT S14 audience simplification `dfcf894`: three short story beats, reduced 
 S14 ChatGPT desktop training label clearance correction `ec6c663`; scoped retry pending.
 
 Arena S14 final refinement imported with exact original four-commit history: `aed5415`. ChatGPT remains `ec6c663`. Browser review is required before approval.
+
+Arena S14 exact targeted correction `11ffeb5` imported; deploy and browser acceptance tracked separately. ChatGPT unchanged `ec6c663`.
