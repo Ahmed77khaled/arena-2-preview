@@ -1,4 +1,4 @@
-name: Phase D1 — First 13 visual audit
+name: D1-F01 — S11 visual regression
 on:
   push:
     branches: [qa/phase-d1-visual-audit]
@@ -15,15 +15,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: github-pages
-          run-id: 48279999282
+          run-id: 48282742111
           github-token: ${{ github.token }}
           path: qa-artifact
       - name: Verify frozen C13-05 sources
         run: |
           mkdir -p qa-site/arena-2-preview qa-results
           tar -xf qa-artifact/artifact.tar -C qa-site/arena-2-preview
-          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "db83ae2e176874c748ff85afa5a89d914cc314ee"
-          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "3aca35530b90a57092d5fef8c15211ff044a16f4"
+          test "$(cat qa-site/arena-2-preview/source-commit.txt)" = "d4a5394a791d3b53f3671f05a6253a2c32ba4574"
+          test "$(cat qa-site/arena-2-preview/arena-refined/source-commit.txt)" = "cd77d8b49dae4ff876687a5086a8cc5d3c133fe2"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -66,8 +66,18 @@ jobs:
                     if(outside>2||footerCross)candidates.push({text:t.slice(0,120),tag:e.tagName,className:typeof e.className==='string'?e.className:e.getAttribute('class'),outside,footerCross:!!footerCross,box:b.toJSON()});
                   }
                 }
+                const ml=s.querySelector('.ml-b-flow');
+                let mlGeometry=null;
+                if(ml&&s.querySelector('.ml-baseline')){
+                  const rect=e=>e.getBoundingClientRect(), text=e=>{const a=document.createRange();a.selectNodeContents(e);return a.getBoundingClientRect()};
+                  const pt=(x,y)=>new DOMPoint(x,y).matrixTransform(ml.getScreenCTM());
+                  const baseline=text(s.querySelector('.ml-baseline')),q=rect(s.querySelector('.ml-question')),take=text(s.querySelector('.ml-take')),label=text(s.querySelector('.ml-b-test-label'));
+                  const test=rect(s.querySelector('.ml-b-split[data-kind="test"]')),ev=rect(s.querySelector('.ml-b-eval')),models=[...s.querySelectorAll('.ml-b-model')].map(rect);
+                  const start=pt(625,590),turn=pt(1242,590),end=pt(1242,506);
+                  mlGeometry={footerGap:footer.top-Math.max(baseline.bottom,q.bottom,take.bottom),labelGap:Math.min(take.top,q.top)-label.bottom,modelGap:turn.y-Math.max(...models.map(b=>b.bottom)),startErrorX:Math.abs(start.x-test.right),startErrorY:Math.abs(start.y-(test.top+test.bottom)/2),endError:Math.abs(end.y-ev.bottom),endInside:end.x>ev.left&&end.x<ev.right,transform:getComputedStyle(ml).transform,scale:Math.hypot(ml.getScreenCTM().a,ml.getScreenCTM().b),routes:[...s.querySelectorAll('.ml-b-wire[data-kind="test"]')].map(e=>e.getAttribute('d'))};
+                }
                 const brokenImages=[...s.querySelectorAll('img')].filter(e=>!e.complete||e.naturalWidth===0).map(e=>e.getAttribute('src'));
-                return {active:f.dataset.slide,mode:f.dataset.displayMode,headings,frame:frame.toJSON(),candidates,brokenImages};
+                return {active:f.dataset.slide,mode:f.dataset.displayMode,headings,frame:frame.toJSON(),candidates,brokenImages,mlGeometry};
               });
               await p.screenshot({path:'qa-results/'+key+'-'+String(n).padStart(2,'0')+'-'+id+'.png'});
               row.slides.push({n,id,...info});
@@ -85,18 +95,20 @@ jobs:
                 await capture(i+2,id);
               }
             }catch(e){row.errors.push(String(e));}
-            finally{await p.close();results.push(row);console.log('D1_RESULT '+JSON.stringify({key,slides:row.slides.length,errors:row.errors,findings:row.slides.filter(s=>s.candidates.length||s.brokenImages.length).map(s=>({id:s.id,candidates:s.candidates,brokenImages:s.brokenImages}))}));}
+            finally{await p.close();results.push(row);console.log('D1_RESULT '+JSON.stringify({key,slides:row.slides.length,errors:row.errors,ml:row.slides.find(s=>s.id==='ml')?.mlGeometry,findings:row.slides.filter(s=>s.candidates.length||s.brokenImages.length).map(s=>({id:s.id,candidates:s.candidates,brokenImages:s.brokenImages}))}));}
           }
           for(let i=0;i<cases.length;i+=2)await Promise.all(cases.slice(i,i+2).map(run));
           await browser.close();await writeFile('qa-results/report.json',JSON.stringify(results,null,2));
           const captured=results.reduce((n,r)=>n+r.slides.length,0);
           console.log('D1_SUMMARY '+JSON.stringify({cases:results.length,captured,expected:78,errors:results.flatMap(r=>r.errors),candidateSlides:results.reduce((n,r)=>n+r.slides.filter(s=>s.candidates.length).length,0)}));
-          if(captured!==78||results.some(r=>r.errors.length||r.slides.some(s=>s.brokenImages.length)))process.exitCode=1;
+          const mlFailed=results.filter(r=>{const g=r.slides.find(s=>s.id==='ml')?.mlGeometry;return !g||g.footerGap<2||g.labelGap< -1||g.modelGap<=5*g.scale||g.startErrorX>2||g.startErrorY>2||!g.endInside||g.endError>8*g.scale+1||!g.routes.includes('M625 590H1242V506');});
+          console.log('D1F01_SUMMARY '+JSON.stringify({cases:results.length,failed:mlFailed.map(r=>r.key)}));
+          if(captured!==78||mlFailed.length||results.some(r=>r.errors.length||r.slides.some(s=>s.brokenImages.length)))process.exitCode=1;
           JS
           node audit.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: phase-d1-visual-evidence
+          name: d1-f01-visual-evidence
           path: qa-results/
           retention-days: 14
