@@ -18,9 +18,9 @@ concurrency:
 # D-47: only ChatGPT is actively developed. Preserve previous published
 # inactive variants byte-for-byte; never rebuild them as a fallback.
 env:
-  ACTIVE_SHA: ac9f2acea188ac991251b8ed01e471d000960cbd
-  BASELINE_ARTIFACT: '16342545616'
-  BASELINE_DIGEST: 3e7af02937fc4424b4c25ec3b00b1788453aa09244de1fe88000293d005b5c76
+  ACTIVE_SHA: 4d14e81f7d66e78fb5907c97315aec030e1a3609
+  BASELINE_ARTIFACT: '16345655266'
+  BASELINE_DIGEST: 9fdb2f90cdf252203011599ccdd61fb3927905e1345dc8a1c7ee1f9e458da13e
 
 jobs:
   build:
@@ -30,7 +30,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Ahmed77khaled/arena-2
-          ref: ac9f2acea188ac991251b8ed01e471d000960cbd
+          ref: 4d14e81f7d66e78fb5907c97315aec030e1a3609
           path: chatgpt-source
           persist-credentials: false
       - name: Set up Node.js
@@ -46,8 +46,8 @@ jobs:
           test "$(git rev-parse HEAD)" = "$ACTIVE_SHA"
           npm ci
           npm run build
-          node --test qa/test08.cjs qa/test09.cjs qa/testTouch.cjs qa/testStructure.cjs qa/testOpeningGate.cjs qa/testModelLayout.cjs | tee "$RUNNER_TEMP/chatgpt-regression.log"
-          grep -qx '# pass 72' "$RUNNER_TEMP/chatgpt-regression.log"
+          node --test qa/test08.cjs qa/test09.cjs qa/testTouch.cjs qa/testStructure.cjs qa/testOpeningGate.cjs qa/testModelLayout.cjs qa/test-supervision.cjs | tee "$RUNNER_TEMP/chatgpt-regression.log"
+          grep -qx '# pass 77' "$RUNNER_TEMP/chatgpt-regression.log"
           grep -qx '# fail 0' "$RUNNER_TEMP/chatgpt-regression.log"
       - name: Download last verified Pages archive
         env:
@@ -93,7 +93,7 @@ jobs:
                       all_files.add(name)
                       data = t.extractfile(m).read()
                       if name == 'source-commit.txt':
-                          assert data.decode().strip() == 'ee323e11e26c862585f427cff639b6c5228de68e'
+                          assert data.decode().strip() == 'ac9f2acea188ac991251b8ed01e471d000960cbd'
                       if p.parts[0] in frozen:
                           root = p.parts[0]
                           counts[root] += 1
@@ -124,6 +124,15 @@ jobs:
           assert any(a.endswith('.js') for a in assets) and any(a.endswith('.css') for a in assets)
           for asset in assets:
               assert (site / asset).is_file(), asset
+          portraits = {
+              'lamiaa-menshawy': 'e9319af6ae0128f6e794ad9a4aa38df0eb434f43402291952394748e0418d374',
+              'aml-yasser': 'a5c4eedd07d4d7d13ca131a1a96b7aa10fa4871ccd4bbd01470ae5447f33f0e3',
+          }
+          for stem, expected in portraits.items():
+              matches = list((site / 'assets').glob(stem + '-*.webp'))
+              assert len(matches) == 1, (stem, matches)
+              assert digest(matches[0].read_bytes()) == expected, stem
+              print('Verified built portrait:', matches[0].name, expected)
           for p in site.rglob('*'):
               assert not p.is_symlink(), p
           print('Frozen variants unchanged: 21/21 files, SHA256 and paths verified')
