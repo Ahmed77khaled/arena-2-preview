@@ -18,9 +18,9 @@ concurrency:
 # D-47: only ChatGPT is actively developed. Preserve previous published
 # inactive variants byte-for-byte; never rebuild them as a fallback.
 env:
-  ACTIVE_SHA: 0c5f111633475962c7cb7697ea404980357820e7
-  BASELINE_ARTIFACT: '16350919754'
-  BASELINE_DIGEST: c8c7b4c247f526d15789f603e1e883dbe11d3d677a876fe982f82ed447f2c072
+  ACTIVE_SHA: f0ebfe21a8133bbd8e019dfbd13d6e081784b5c6
+  BASELINE_ARTIFACT: '16383798346'
+  BASELINE_DIGEST: 9e11d624ac8b9a960537d33973be046990500cc60461862a153ee7bde13d9a91
 
 jobs:
   build:
@@ -30,7 +30,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Ahmed77khaled/arena-2
-          ref: 0c5f111633475962c7cb7697ea404980357820e7
+          ref: f0ebfe21a8133bbd8e019dfbd13d6e081784b5c6
           path: chatgpt-source
           persist-credentials: false
       - name: Set up Node.js
@@ -47,7 +47,7 @@ jobs:
           npm ci
           npm run build
           node --test qa/test08.cjs qa/test09.cjs qa/testTouch.cjs qa/testStructure.cjs qa/testOpeningGate.cjs qa/testModelLayout.cjs qa/test-supervision.cjs | tee "$RUNNER_TEMP/chatgpt-regression.log"
-          grep -qx '# pass 79' "$RUNNER_TEMP/chatgpt-regression.log"
+          grep -qx '# pass 83' "$RUNNER_TEMP/chatgpt-regression.log"
           grep -qx '# fail 0' "$RUNNER_TEMP/chatgpt-regression.log"
       - name: Download last verified Pages archive
         env:
@@ -93,7 +93,7 @@ jobs:
                       all_files.add(name)
                       data = t.extractfile(m).read()
                       if name == 'source-commit.txt':
-                          assert data.decode().strip() == '4d14e81f7d66e78fb5907c97315aec030e1a3609'
+                          assert data.decode().strip() == '0c5f111633475962c7cb7697ea404980357820e7'
                       if p.parts[0] in frozen:
                           root = p.parts[0]
                           counts[root] += 1
