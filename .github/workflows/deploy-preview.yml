@@ -18,9 +18,9 @@ concurrency:
 # D-47: only ChatGPT is actively developed. Preserve previous published
 # inactive variants byte-for-byte; never rebuild them as a fallback.
 env:
-  ACTIVE_SHA: 4d14e81f7d66e78fb5907c97315aec030e1a3609
-  BASELINE_ARTIFACT: '16345655266'
-  BASELINE_DIGEST: 9fdb2f90cdf252203011599ccdd61fb3927905e1345dc8a1c7ee1f9e458da13e
+  ACTIVE_SHA: 0c5f111633475962c7cb7697ea404980357820e7
+  BASELINE_ARTIFACT: '16350919754'
+  BASELINE_DIGEST: c8c7b4c247f526d15789f603e1e883dbe11d3d677a876fe982f82ed447f2c072
 
 jobs:
   build:
@@ -30,7 +30,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Ahmed77khaled/arena-2
-          ref: 4d14e81f7d66e78fb5907c97315aec030e1a3609
+          ref: 0c5f111633475962c7cb7697ea404980357820e7
           path: chatgpt-source
           persist-credentials: false
       - name: Set up Node.js
@@ -47,7 +47,7 @@ jobs:
           npm ci
           npm run build
           node --test qa/test08.cjs qa/test09.cjs qa/testTouch.cjs qa/testStructure.cjs qa/testOpeningGate.cjs qa/testModelLayout.cjs qa/test-supervision.cjs | tee "$RUNNER_TEMP/chatgpt-regression.log"
-          grep -qx '# pass 77' "$RUNNER_TEMP/chatgpt-regression.log"
+          grep -qx '# pass 79' "$RUNNER_TEMP/chatgpt-regression.log"
           grep -qx '# fail 0' "$RUNNER_TEMP/chatgpt-regression.log"
       - name: Download last verified Pages archive
         env:
@@ -93,7 +93,7 @@ jobs:
                       all_files.add(name)
                       data = t.extractfile(m).read()
                       if name == 'source-commit.txt':
-                          assert data.decode().strip() == 'ac9f2acea188ac991251b8ed01e471d000960cbd'
+                          assert data.decode().strip() == '4d14e81f7d66e78fb5907c97315aec030e1a3609'
                       if p.parts[0] in frozen:
                           root = p.parts[0]
                           counts[root] += 1
@@ -105,7 +105,7 @@ jobs:
                           dest.parent.mkdir(parents=True, exist_ok=True)
                           dest.write_bytes(data)
                           before[name] = digest(data)
-          assert len(all_files) == 31 and len(before) == 21
+          assert len(all_files) == 33 and len(before) == 21
           assert counts == {k: v[1] for k, v in frozen.items()}
           assert 'source-commit.txt' in all_files
           after = {}
